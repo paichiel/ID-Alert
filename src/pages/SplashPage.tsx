@@ -5,8 +5,8 @@ import { useAppStore } from '../app/IdStoreContext';
 import { ROUTES } from '../app/routes';
 import { AppLogo } from '../components';
 
-const EXIT_START_MS = 2150;
-const NAVIGATE_MS = 2500;
+const EXIT_START_MS = 2750;
+const NAVIGATE_MS = 3150;
 
 export function SplashPage() {
   const { isAuthenticated, authLoading } = useAppStore();
@@ -48,11 +48,12 @@ export function SplashPage() {
         exiting
           ? {
               opacity: 0,
-              y: prefersReducedMotion ? 0 : -14,
+              scale: prefersReducedMotion ? 1 : 1.03,
+              y: prefersReducedMotion ? 0 : -12,
             }
-          : { opacity: 1, y: 0 }
+          : { opacity: 1, scale: 1, y: 0 }
       }
-      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       style={{
         position: 'absolute',
         inset: 0,
@@ -65,23 +66,12 @@ export function SplashPage() {
         zIndex: 40,
       }}
     >
-      <motion.div
-        initial={
-          prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.88 }
-        }
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{
-          opacity: { duration: 0.4, ease: 'easeOut' },
-          scale: { type: 'spring', stiffness: 300, damping: 24, mass: 0.85 },
-        }}
-      >
-        <AppLogo
-          size={116}
-          ringBell={!prefersReducedMotion}
-          ringDelay={0.45}
-          showLabel
-        />
-      </motion.div>
+      <AppLogo
+        size={120}
+        ringBell={!prefersReducedMotion}
+        ringDelay={0.12}
+        showLabel
+      />
     </motion.div>
   );
 }

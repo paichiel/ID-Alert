@@ -205,13 +205,25 @@ p {
   fill: var(--color-blue);
 }
 
+.brand-logo-stroke {
+  stroke: var(--color-blue);
+}
+
 :root[data-theme='dark'] .brand-logo-fill {
   fill: #FFFFFF;
+}
+
+:root[data-theme='dark'] .brand-logo-stroke {
+  stroke: #FFFFFF;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .brand-logo-fill {
     fill: #FFFFFF;
+  }
+
+  :root:not([data-theme='light']) .brand-logo-stroke {
+    stroke: #FFFFFF;
   }
 }
 
