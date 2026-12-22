@@ -139,11 +139,6 @@ export function WelcomeHomePage() {
           zIndex: 20,
           height: 'calc(var(--nav-height) + env(safe-area-inset-top, 0px))',
           paddingTop: 'env(safe-area-inset-top, 0px)',
-          paddingLeft: 'var(--page-margin)',
-          paddingRight: 'var(--page-margin)',
-          display: 'grid',
-          gridTemplateColumns: '1fr auto 1fr',
-          alignItems: 'center',
           backgroundColor: 'var(--color-bg)',
           borderBottom: collapsed
             ? '1px solid var(--color-divider)'
@@ -151,53 +146,64 @@ export function WelcomeHomePage() {
           transition: 'border-color 180ms ease',
         }}
       >
-        <div />
-        <span
+        <div
+          className="screen-header-inner"
           style={{
-            fontSize: 'var(--text-body)',
-            fontWeight: 'var(--weight-strong)',
-            color: 'var(--color-text)',
-            opacity: collapsed ? 1 : 0,
-            transition: 'opacity 180ms ease',
-            whiteSpace: 'nowrap',
+            height: '100%',
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
+            gap: 8,
+            alignItems: 'center',
           }}
         >
-          Welcome, {firstName}
-        </span>
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          {collapsed && (
-            <button
-              type="button"
-              aria-label="Open profile"
-              onClick={() => {
-                triggerHaptic(6);
-                navigate(ROUTES.profile);
-              }}
-              style={{
-                width: 30,
-                height: 30,
-                borderRadius: '50%',
-                overflow: 'hidden',
-                backgroundColor: 'var(--color-blue)',
-                color: 'var(--color-white)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '12px',
-                fontWeight: 'var(--weight-strong)',
-              }}
-            >
-              {authUser?.photoURL ? (
-                <img
-                  src={authUser.photoURL}
-                  alt={firstName}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                />
-              ) : (
-                initials
-              )}
-            </button>
-          )}
+          <div />
+          <span
+            style={{
+              fontSize: 'var(--text-body)',
+              fontWeight: 'var(--weight-strong)',
+              color: 'var(--color-text)',
+              opacity: collapsed ? 1 : 0,
+              transition: 'opacity 180ms ease',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            Welcome, {firstName}
+          </span>
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            {collapsed && (
+              <button
+                type="button"
+                aria-label="Open profile"
+                onClick={() => {
+                  triggerHaptic(6);
+                  navigate(ROUTES.profile);
+                }}
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: '50%',
+                  overflow: 'hidden',
+                  backgroundColor: 'var(--color-blue)',
+                  color: 'var(--color-white)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '12px',
+                  fontWeight: 'var(--weight-strong)',
+                }}
+              >
+                {authUser?.photoURL ? (
+                  <img
+                    src={authUser.photoURL}
+                    alt={firstName}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  initials
+                )}
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
@@ -383,13 +389,7 @@ export function WelcomeHomePage() {
             >
               <h2 className="text-section">Upcoming Expiries</h2>
 
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 'var(--space-16)',
-                }}
-              >
+              <div className="upcoming-grid">
                 {upcomingThree.map((doc) => {
                   const Icon = TYPE_ICONS[doc.type];
                   const meta = ID_TYPE_META[doc.type];
@@ -483,7 +483,7 @@ export function WelcomeHomePage() {
         )}
 
         {/* Primary Add New ID button */}
-        <div style={{ paddingTop: 'var(--space-8)' }}>
+        <div className="home-action-row" style={{ paddingTop: 'var(--space-8)' }}>
           <Button onClick={() => navigate(ROUTES.addId)}>
             <Plus size={20} strokeWidth={1.5} />
             <span>Add New ID</span>

@@ -43,13 +43,13 @@ export function BottomSheet({
           role="dialog"
           aria-modal="true"
           aria-label={title}
+          className="sheet-overlay"
           style={{
             position: 'absolute',
             inset: 0,
             zIndex: 60,
             display: 'flex',
             flexDirection: 'column',
-            justifyContent: 'flex-end',
           }}
         >
           {/* Solid tinted scrim (no blur) */}
@@ -66,8 +66,9 @@ export function BottomSheet({
             }}
           />
 
-          {/* Draggable sheet */}
+          {/* Draggable bottom sheet on mobile, centered modal on desktop */}
           <motion.div
+            className="sheet-panel"
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
@@ -79,18 +80,16 @@ export function BottomSheet({
             style={{
               position: 'relative',
               backgroundColor: 'var(--color-bg)',
-              borderTopLeftRadius: 'var(--radius-sheet)',
-              borderTopRightRadius: 'var(--radius-sheet)',
               boxShadow: 'var(--shadow-sheet)',
-              borderTop: '1px solid var(--color-divider)',
               padding: 'var(--space-8) var(--page-margin) calc(var(--space-24) + env(safe-area-inset-bottom, 0px))',
               maxHeight: '85%',
               overflowY: 'auto',
               touchAction: 'none',
             }}
           >
-            {/* Grabber handle */}
+            {/* Grabber handle (mobile only) */}
             <div
+              className="sheet-grabber"
               style={{
                 display: 'flex',
                 justifyContent: 'center',

@@ -210,22 +210,16 @@ export function LoginPage() {
   const firebaseMissing = !isAuthReady();
 
   return (
-    <div
-      className="screen-scroll"
-      style={{
-        paddingBottom: 'calc(var(--space-32) + env(safe-area-inset-bottom, 0px))',
-      }}
-    >
-      <div
-        className="screen-body"
-        style={{
-          paddingTop: 'calc(var(--space-32) + env(safe-area-inset-top, 0px))',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 'var(--space-32)',
-          minHeight: '100%',
-        }}
-      >
+    <div className="screen-scroll" style={{ paddingBottom: 'var(--space-32)' }}>
+      <div className="auth-container">
+        <div
+          className="auth-card"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 'var(--space-32)',
+          }}
+        >
         {/* Top logo and short line */}
         <div
           style={{
@@ -698,6 +692,7 @@ export function LoginPage() {
             </motion.form>
           )}
         </AnimatePresence>
+        </div>
       </div>
     </div>
   );

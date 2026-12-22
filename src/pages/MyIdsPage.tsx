@@ -651,13 +651,7 @@ export function MyIdsPage() {
               </Button>
             </div>
           ) : (
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 'var(--space-16)',
-              }}
-            >
+            <div className="cards-grid">
               <AnimatePresence initial={false}>
                 {filteredDocs.map((doc) => (
                   <motion.div
@@ -694,6 +688,7 @@ export function MyIdsPage() {
       {/* Floating plus button */}
       <motion.button
         type="button"
+        className="fab-add-id"
         aria-label="Add new ID"
         whileTap={{ scale: 0.92 }}
         transition={IOS_SPRING}
@@ -702,11 +697,6 @@ export function MyIdsPage() {
           navigate(ROUTES.addId);
         }}
         style={{
-          position: 'absolute',
-          right: 'var(--page-margin)',
-          bottom:
-            'calc(var(--tabbar-height) + env(safe-area-inset-bottom, 0px) + var(--space-16))',
-          zIndex: 25,
           width: 56,
           height: 56,
           borderRadius: '50%',

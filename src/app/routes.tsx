@@ -1,4 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
+import { useAppStore } from './IdStoreContext';
 import { AppShell, TabKey } from '../components';
 import { SplashPage } from '../pages/SplashPage';
 import { LoginPage } from '../pages/LoginPage';
@@ -25,7 +27,7 @@ export const ROUTES = {
 } as const;
 
 /**
- * Only top-level tab routes show the bottom tab bar.
+ * Only top-level tab routes show the bottom tab bar on mobile.
  */
 export const TAB_ROUTE_MAP: Record<string, TabKey> = {
   [ROUTES.home]: 'home',
@@ -34,11 +36,36 @@ export const TAB_ROUTE_MAP: Record<string, TabKey> = {
   [ROUTES.profile]: 'profile',
 };
 
+function EntryRedirect() {
+  const { isAuthenticated, authLoading } = useAppStore();
+  if (authLoading) {
+    return (
+      <div
+        style={{
+          flex: 1,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: 'var(--color-bg)',
+        }}
+      >
+        <Loader2
+          size={22}
+          strokeWidth={1.5}
+          className="spinner"
+          color="var(--color-text-secondary)"
+        />
+      </div>
+    );
+  }
+  return <Navigate to={isAuthenticated ? ROUTES.home : ROUTES.login} replace />;
+}
+
 export function AppRoutes() {
   return (
     <Routes>
       <Route element={<AppShell />}>
-        <Route path="/" element={<Navigate to={ROUTES.splash} replace />} />
+        <Route path="/" element={<EntryRedirect />} />
 
         {/* Onboarding & authentication */}
         <Route path={ROUTES.splash} element={<SplashPage />} />

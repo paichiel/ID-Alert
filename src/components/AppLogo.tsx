@@ -1,12 +1,11 @@
 import { useId } from 'react';
-import { motion } from 'framer-motion';
 
 interface AppLogoProps {
   /** Icon size in pixels */
   size?: number;
-  /** Play the creative split-together + bell ring animation (used on Splash) */
+  /** Kept for compatibility; logo renders cleanly without distracting split animations */
   ringBell?: boolean;
-  /** Optional delay before the animation sequence begins (seconds) */
+  /** Kept for compatibility */
   ringDelay?: number;
   /** Show the "ID Alerts" wordmark underneath */
   showLabel?: boolean;
@@ -20,23 +19,15 @@ const CLAPPER_PATH =
 
 /**
  * Official ID Alerts logo:
- * Bold bell silhouette with a person cutout inside and a swinging clapper underneath.
- * On the Splash screen (`ringBell`), the two halves split in and glide together,
- * the clapper rises into place, and the assembled bell gives a crisp welcoming ring.
+ * Bold bell silhouette with a person cutout inside and clapper underneath.
+ * Adapts automatically: #1F5FE0 blue in light mode, white in dark mode.
  */
 export function AppLogo({
-  size = 104,
-  ringBell = false,
-  ringDelay = 0.08,
+  size = 88,
   showLabel = true,
 }: AppLogoProps) {
   const rawId = useId();
-  const safeId = rawId.replace(/[^a-zA-Z0-9_-]/g, '');
-  const maskId = `id-alerts-mask-${safeId}`;
-  const leftClipId = `id-alerts-left-${safeId}`;
-  const rightClipId = `id-alerts-right-${safeId}`;
-
-  const ringStart = ringDelay + 0.72;
+  const maskId = `id-alerts-mask-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
   return (
     <div
@@ -44,209 +35,39 @@ export function AppLogo({
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        gap: 'var(--space-16)',
+        gap: showLabel ? 'var(--space-16)' : 0,
         userSelect: 'none',
       }}
     >
-      <motion.div
-        style={{
-          width: size,
-          height: size,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          transformOrigin: '50% 10%',
-          position: 'relative',
-        }}
-        initial={{ rotate: 0 }}
-        animate={
-          ringBell
-            ? {
-                rotate: [0, -18, 16, -12, 9, -5, 2, 0],
-              }
-            : { rotate: 0 }
-        }
-        transition={
-          ringBell
-            ? {
-                duration: 1.15,
-                delay: ringStart,
-                ease: 'easeInOut',
-              }
-            : undefined
-        }
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 120 120"
+        fill="none"
+        role="img"
+        aria-label="ID Alerts logo"
+        style={{ display: 'block' }}
       >
-        <svg
-          width={size}
-          height={size}
-          viewBox="0 0 120 120"
-          fill="none"
-          role="img"
-          aria-label="ID Alerts logo"
-          style={{ display: 'block', overflow: 'visible' }}
-        >
-          <defs>
-            <mask id={maskId}>
-              <rect x="0" y="0" width="120" height="120" fill="#FFFFFF" />
-              {/* Person head cutout */}
-              <circle cx="60" cy="51" r="15" fill="#000000" />
-              {/* Person shoulders / torso arch cutout */}
-              <path
-                d="M34 99C34 81.5 45.6 70.5 60 70.5C74.4 70.5 86 81.5 86 99V101H34V99Z"
-                fill="#000000"
-              />
-            </mask>
-
-            <clipPath id={leftClipId}>
-              <rect x="-4" y="0" width="64.5" height="120" />
-            </clipPath>
-            <clipPath id={rightClipId}>
-              <rect x="59.5" y="0" width="64.5" height="120" />
-            </clipPath>
-          </defs>
-
-          {/* Subtle flat ring wave arcs (no blur, no glow) */}
-          {ringBell && (
-            <>
-              <motion.path
-                d="M11 46C6.5 54 6.5 66 11 74"
-                className="brand-logo-stroke"
-                strokeWidth="3.2"
-                strokeLinecap="round"
-                initial={{ opacity: 0, x: 4 }}
-                animate={{
-                  opacity: [0, 0.9, 0, 0.7, 0],
-                  x: [4, -4, -9, -4, -9],
-                }}
-                transition={{
-                  duration: 1.05,
-                  delay: ringStart + 0.08,
-                  ease: 'easeOut',
-                }}
-              />
-              <motion.path
-                d="M109 46C113.5 54 113.5 66 109 74"
-                className="brand-logo-stroke"
-                strokeWidth="3.2"
-                strokeLinecap="round"
-                initial={{ opacity: 0, x: -4 }}
-                animate={{
-                  opacity: [0, 0.9, 0, 0.7, 0],
-                  x: [-4, 4, 9, 4, 9],
-                }}
-                transition={{
-                  duration: 1.05,
-                  delay: ringStart + 0.08,
-                  ease: 'easeOut',
-                }}
-              />
-            </>
-          )}
-
-          {ringBell ? (
-            /* Split halves slide in and come seamlessly together */
-            <>
-              <motion.g
-                clipPath={`url(#${leftClipId})`}
-                initial={{ x: -24, rotate: -7, opacity: 0 }}
-                animate={{ x: 0, rotate: 0, opacity: 1 }}
-                transition={{
-                  type: 'spring',
-                  stiffness: 240,
-                  damping: 22,
-                  mass: 0.9,
-                  delay: ringDelay,
-                }}
-                style={{ transformOrigin: '60px 60px' }}
-              >
-                <g mask={`url(#${maskId})`} className="brand-logo-fill">
-                  <circle cx="60" cy="17.5" r="8" />
-                  <path d={BELL_BODY_PATH} />
-                </g>
-              </motion.g>
-
-              <motion.g
-                clipPath={`url(#${rightClipId})`}
-                initial={{ x: 24, rotate: 7, opacity: 0 }}
-                animate={{ x: 0, rotate: 0, opacity: 1 }}
-                transition={{
-                  type: 'spring',
-                  stiffness: 240,
-                  damping: 22,
-                  mass: 0.9,
-                  delay: ringDelay,
-                }}
-                style={{ transformOrigin: '60px 60px' }}
-              >
-                <g mask={`url(#${maskId})`} className="brand-logo-fill">
-                  <circle cx="60" cy="17.5" r="8" />
-                  <path d={BELL_BODY_PATH} />
-                </g>
-              </motion.g>
-            </>
-          ) : (
-            /* Static calm lockup for Login & App Lock */
-            <g mask={`url(#${maskId})`} className="brand-logo-fill">
-              <circle cx="60" cy="17.5" r="8" />
-              <path d={BELL_BODY_PATH} />
-            </g>
-          )}
-
-          {/* Clapper rises into place and swings out of phase when ringing */}
-          <motion.g
-            initial={ringBell ? { y: 20, opacity: 0 } : false}
-            animate={{ y: 0, opacity: 1 }}
-            transition={
-              ringBell
-                ? {
-                    type: 'spring',
-                    stiffness: 260,
-                    damping: 20,
-                    delay: ringDelay + 0.14,
-                  }
-                : undefined
-            }
-          >
-            <motion.path
-              d={CLAPPER_PATH}
-              className="brand-logo-fill"
-              style={{ transformOrigin: '60px 88px' }}
-              initial={{ rotate: 0 }}
-              animate={
-                ringBell
-                  ? {
-                      rotate: [0, 14, -14, 10, -7, 4, -2, 0],
-                    }
-                  : { rotate: 0 }
-              }
-              transition={
-                ringBell
-                  ? {
-                      duration: 1.2,
-                      delay: ringStart + 0.06,
-                      ease: 'easeInOut',
-                    }
-                  : undefined
-              }
+        <defs>
+          <mask id={maskId}>
+            <rect x="0" y="0" width="120" height="120" fill="#FFFFFF" />
+            <circle cx="60" cy="51" r="15" fill="#000000" />
+            <path
+              d="M34 99C34 81.5 45.6 70.5 60 70.5C74.4 70.5 86 81.5 86 99V101H34V99Z"
+              fill="#000000"
             />
-          </motion.g>
-        </svg>
-      </motion.div>
+          </mask>
+        </defs>
+        <g mask={`url(#${maskId})`} className="brand-logo-fill">
+          <circle cx="60" cy="17.5" r="8" />
+          <path d={BELL_BODY_PATH} />
+        </g>
+        <path d={CLAPPER_PATH} className="brand-logo-fill" />
+      </svg>
 
       {showLabel && (
-        <motion.span
+        <span
           className="text-title"
-          initial={ringBell ? { opacity: 0, y: 12 } : false}
-          animate={{ opacity: 1, y: 0 }}
-          transition={
-            ringBell
-              ? {
-                  duration: 0.45,
-                  delay: ringDelay + 0.42,
-                  ease: [0.22, 1, 0.36, 1],
-                }
-              : undefined
-          }
           style={{
             fontSize: 'var(--text-title)',
             fontWeight: 'var(--weight-strong)',
@@ -255,7 +76,7 @@ export function AppLogo({
           }}
         >
           ID Alerts
-        </motion.span>
+        </span>
       )}
     </div>
   );

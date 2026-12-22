@@ -1,18 +1,32 @@
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Moon, Sun, WifiOff } from 'lucide-react';
+import { Bell, Home, Moon, Plus, Sun, User, Wallet, WifiOff } from 'lucide-react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../app/IdStoreContext';
 import { ROUTES, TAB_ROUTE_MAP } from '../app/routes';
 import { triggerHaptic } from '../lib/haptics';
 import { subscribeToForegroundPush } from '../lib/messaging';
 import { AppLockOverlay } from './AppLockOverlay';
+import { AppLogo } from './AppLogo';
 import { TabBar, TabKey } from './TabBar';
 import { Toast } from './Toast';
 
+const NAV_ITEMS: { key: TabKey; label: string; route: string; icon: typeof Home }[] = [
+  { key: 'home', label: 'Home', route: ROUTES.home, icon: Home },
+  { key: 'my-ids', label: 'My IDs', route: ROUTES.myIds, icon: Wallet },
+  {
+    key: 'notifications',
+    label: 'Notifications',
+    route: ROUTES.notifications,
+    icon: Bell,
+  },
+  { key: 'profile', label: 'Profile', route: ROUTES.profile, icon: User },
+];
+
 /**
- * Shared mobile-first shell: desktop iPhone-width frame with Light/Dark preview toggle,
- * offline banner, smooth page transitions, App Lock overlay, and 4-tab bottom bar.
+ * Responsive shell:
+ * - Mobile (< 768px): edge-to-edge iPhone-style app with bottom tab bar.
+ * - Desktop (>= 768px): full-width web app with left sidebar navigation and spacious content area.
  */
 export function AppShell() {
   const {
@@ -20,6 +34,7 @@ export function AppShell() {
     toggleTheme,
     isOnline,
     dataError,
+    authUser,
     appLockConfig,
     isAppLocked,
     unlockApp,
@@ -56,6 +71,16 @@ export function AppShell() {
   }, [addSentNotification, documents, showToast]);
 
   const activeTab: TabKey | null = TAB_ROUTE_MAP[location.pathname] ?? null;
+  const isAuthPage =
+    location.pathname === ROUTES.login || location.pathname === ROUTES.splash;
+
+  const sidebarActiveKey: TabKey | null =
+    activeTab ??
+    (location.pathname.startsWith('/ids/') || location.pathname === ROUTES.addId
+      ? 'my-ids'
+      : location.pathname === ROUTES.reminderSettings
+      ? 'profile'
+      : null);
 
   const handleSelectTab = (tab: TabKey) => {
     if (tab !== 'my-ids') setSelectedWalletId(null);
@@ -77,32 +102,98 @@ export function AppShell() {
     : null;
 
   return (
-    <div className="preview-stage">
-      {/* Desktop-only preview bar outside the phone frame */}
-      <div className="preview-toolbar">
-        <span className="preview-label">ID Alerts · Mobile preview</span>
-        <button
-          type="button"
-          className="theme-toggle"
-          onClick={() => {
-            triggerHaptic(6);
-            toggleTheme();
-          }}
-        >
-          {theme === 'light' ? (
-            <>
-              <Moon size={14} strokeWidth={1.5} />
-              <span>Dark</span>
-            </>
-          ) : (
-            <>
-              <Sun size={14} strokeWidth={1.5} />
-              <span>Light</span>
-            </>
-          )}
-        </button>
-      </div>
+    <div className="app-shell">
+      {/* Desktop sidebar navigation (hidden on mobile and on Login/Splash) */}
+      {!isAuthPage && (
+        <aside className="desktop-sidebar" aria-label="Primary navigation">
+          <div className="sidebar-brand">
+            <AppLogo size={32} showLabel={false} />
+            <span
+              style={{
+                fontSize: 'var(--text-section)',
+                fontWeight: 'var(--weight-strong)',
+                letterSpacing: '-0.02em',
+                color: 'var(--color-text)',
+              }}
+            >
+              ID Alerts
+            </span>
+          </div>
 
+          <button
+            type="button"
+            className="sidebar-add-btn"
+            onClick={() => {
+              triggerHaptic(6);
+              navigate(ROUTES.addId);
+            }}
+          >
+            <Plus size={18} strokeWidth={1.5} />
+            <span>Add New ID</span>
+          </button>
+
+          <nav className="sidebar-nav" aria-label="Main menu">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isActive = sidebarActiveKey === item.key;
+              const showBadge = item.key === 'notifications' && unreadCount > 0;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`sidebar-nav-item${isActive ? ' is-active' : ''}`}
+                  onClick={() => handleSelectTab(item.key)}
+                >
+                  <Icon size={20} strokeWidth={1.5} />
+                  <span style={{ flex: 1, textAlign: 'left' }}>{item.label}</span>
+                  {showBadge && (
+                    <span className="sidebar-badge tabular-nums">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="sidebar-footer">
+            {authUser && (
+              <div className="sidebar-user">
+                <span className="sidebar-user-name">
+                  {authUser.displayName || 'ID Alerts User'}
+                </span>
+                {authUser.email && (
+                  <span className="sidebar-user-email">{authUser.email}</span>
+                )}
+              </div>
+            )}
+
+            <button
+              type="button"
+              className="sidebar-theme-btn"
+              onClick={() => {
+                triggerHaptic(6);
+                toggleTheme();
+              }}
+            >
+              {theme === 'light' ? (
+                <>
+                  <Moon size={16} strokeWidth={1.5} />
+                  <span>Dark mode</span>
+                </>
+              ) : (
+                <>
+                  <Sun size={16} strokeWidth={1.5} />
+                  <span>Light mode</span>
+                </>
+              )}
+            </button>
+          </div>
+        </aside>
+      )}
+
+      {/* Main application viewport */}
       <main className="app-frame" aria-label="ID Alerts app">
         <Toast message={toastMessage} onDismiss={clearToast} />
 
@@ -136,7 +227,7 @@ export function AppShell() {
           )}
         </AnimatePresence>
 
-        {/* Smooth iOS-style route transition container */}
+        {/* Smooth route transitions */}
         <div
           style={{
             position: 'relative',
@@ -167,6 +258,7 @@ export function AppShell() {
           </AnimatePresence>
         </div>
 
+        {/* Mobile bottom tab bar (hidden on desktop via CSS) */}
         {activeTab && (
           <TabBar
             activeTab={activeTab}

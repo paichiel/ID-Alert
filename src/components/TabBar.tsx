@@ -23,6 +23,7 @@ const TABS: { key: TabKey; label: string; icon: typeof Home }[] = [
 export function TabBar({ activeTab, onSelect, unreadCount = 0 }: TabBarProps) {
   return (
     <nav
+      className="bottom-tabbar"
       aria-label="Main navigation"
       style={{
         position: 'absolute',
