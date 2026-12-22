@@ -2,7 +2,7 @@ import { useState, UIEvent } from 'react';
 import { Bell, CalendarPlus, ChevronLeft, Loader2, Mail } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../app/IdStoreContext';
-import { ROUTES } from '../app/routes';
+import { ROUTES } from '../app/routePaths';
 import {
   BottomSheet,
   Button,

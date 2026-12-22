@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Bell, Home, Moon, Plus, Sun, User, Wallet, WifiOff } from 'lucide-react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../app/IdStoreContext';
-import { ROUTES, TAB_ROUTE_MAP } from '../app/routes';
+import { ROUTES, TAB_ROUTE_MAP } from '../app/routePaths';
 import { triggerHaptic } from '../lib/haptics';
 import { subscribeToForegroundPush } from '../lib/messaging';
 import { AppLockOverlay } from './AppLockOverlay';

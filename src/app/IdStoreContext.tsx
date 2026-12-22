@@ -6,7 +6,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { TimeOfDay } from '../components';
+import type { TimeOfDay } from '../components/WheelTimePicker';
 import { SAMPLE_IDS } from '../data/sampleIds';
 import { SAMPLE_NOTIFICATIONS } from '../data/sampleNotifications';
 import {

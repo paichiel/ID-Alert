@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../app/IdStoreContext';
-import { ROUTES } from '../app/routes';
+import { ROUTES } from '../app/routePaths';
 import { BottomSheet, Button, CollapsingHeader } from '../components';
 import { formatShortDate, getExpiryBadge, maskIdNumber } from '../lib/dates';
 import { isFirebaseConfigured } from '../lib/firebase';

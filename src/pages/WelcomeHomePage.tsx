@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../app/IdStoreContext';
-import { ROUTES } from '../app/routes';
+import { ROUTES } from '../app/routePaths';
 import { Button } from '../components';
 import {
   daysUntil,

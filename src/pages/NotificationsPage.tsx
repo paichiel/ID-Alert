@@ -3,7 +3,7 @@ import { AnimatePresence, motion, PanInfo } from 'framer-motion';
 import { AlertCircle, Bell, Clock, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../app/IdStoreContext';
-import { ROUTES } from '../app/routes';
+import { ROUTES } from '../app/routePaths';
 import { CollapsingHeader } from '../components';
 import { formatShortDate, parseIsoDate } from '../lib/dates';
 import { IOS_SPRING, triggerHaptic } from '../lib/haptics';

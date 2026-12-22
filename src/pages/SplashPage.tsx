@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../app/IdStoreContext';
-import { ROUTES } from '../app/routes';
+import { ROUTES } from '../app/routePaths';
 import { AppLogo } from '../components';
 
 /**
