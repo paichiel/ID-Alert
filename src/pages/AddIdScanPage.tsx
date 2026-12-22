@@ -652,15 +652,17 @@ export function AddIdScanPage() {
 
             {/* Body based on camera state / preview */}
             {previewImage ? (
-              /* Photo review state */
+              /* Photo review state — scrollable on small screens */
               <div
+                className="screen-scroll"
                 style={{
                   flex: 1,
+                  minHeight: 0,
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
                   padding:
-                    'var(--space-24) var(--page-margin) calc(var(--space-32) + env(safe-area-inset-bottom, 0px))',
+                    'var(--space-16) var(--page-margin) calc(var(--space-32) + env(safe-area-inset-bottom, 0px))',
                   gap: 'var(--space-24)',
                 }}
               >
@@ -681,11 +683,13 @@ export function AddIdScanPage() {
                   style={{
                     width: '100%',
                     aspectRatio: '16 / 10',
+                    maxHeight: 220,
                     borderRadius: 'var(--radius-card)',
                     overflow: 'hidden',
                     backgroundColor: 'var(--color-bg-secondary)',
                     boxShadow: 'var(--shadow-card)',
                     border: '1px solid var(--color-divider)',
+                    flexShrink: 0,
                   }}
                 >
                   <img
@@ -695,10 +699,15 @@ export function AddIdScanPage() {
                   />
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-16)' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-16)', flexShrink: 0 }}>
                   <Button onClick={handleUsePhoto}>Use Photo</Button>
                   <Button variant="secondary" onClick={handleRetake}>
                     Retake
+                  </Button>
+                  <Button variant="plain" onClick={handleSkipCurrentStep}>
+                    {side === 'front'
+                      ? 'Continue without photo'
+                      : 'Skip back photo'}
                   </Button>
                 </div>
               </div>
@@ -883,15 +892,17 @@ export function AddIdScanPage() {
                 </div>
               </div>
             ) : (
-              /* Polite camera permission / gallery fallback screen */
+              /* Polite optional photo screen — scrollable so buttons never clip */
               <div
+                className="screen-scroll"
                 style={{
                   flex: 1,
+                  minHeight: 0,
                   display: 'flex',
                   flexDirection: 'column',
-                  justifyContent: 'space-between',
+                  gap: 'var(--space-24)',
                   padding:
-                    'var(--space-32) var(--page-margin) calc(var(--space-32) + env(safe-area-inset-bottom, 0px))',
+                    'var(--space-24) var(--page-margin) calc(var(--space-32) + env(safe-area-inset-bottom, 0px))',
                 }}
               >
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-8)' }}>
@@ -902,44 +913,23 @@ export function AddIdScanPage() {
                     {resolvedLabel} · {sideLabel}
                   </span>
                   <h1 className="text-title">
-                    {side === 'front' ? 'Scan the front' : 'Scan the back'}
+                    {side === 'front' ? 'Add photos (optional)' : 'Add back photo (optional)'}
                   </h1>
                   <p
                     className="text-body"
                     style={{
                       color: 'var(--color-text-secondary)',
-                      marginTop: 'var(--space-8)',
+                      marginTop: 4,
                     }}
                   >
-                    {isPassport && side === 'back'
-                      ? 'Passports only need the photo page. You can add the back page or skip this step.'
-                      : side === 'front'
-                      ? 'Photos are optional. Scan your ID with the camera, upload from your gallery, or skip to type in your details.'
-                      : 'Adding the back side is optional. Scan it now, upload a photo, or skip to continue.'}
+                    {side === 'front'
+                      ? 'Skip this step if you only want expiry reminders, or add a photo for quick access.'
+                      : 'Adding the back side is optional. Scan it now, upload a photo, or skip to enter details.'}
                   </p>
                 </div>
 
-                {/* Rounded 16:10 placeholder card outline */}
-                <div
-                  style={{
-                    width: '100%',
-                    aspectRatio: '16 / 10',
-                    borderRadius: 'var(--radius-card)',
-                    backgroundColor: 'var(--color-bg-secondary)',
-                    border: '1.5px dashed var(--color-divider-strong)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 'var(--space-8)',
-                    color: 'var(--color-text-secondary)',
-                  }}
-                >
-                  <Camera size={28} strokeWidth={1.5} />
-                  <span className="text-caption">{sideLabel}</span>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-16)' }}>
+                {/* Actions right near the top so they are always visible without scrolling */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-16)', flexShrink: 0 }}>
                   {cameraError && (
                     <p
                       role="alert"
@@ -953,7 +943,14 @@ export function AddIdScanPage() {
                     </p>
                   )}
 
+                  <Button onClick={handleSkipCurrentStep}>
+                    {side === 'front'
+                      ? 'Continue without photo'
+                      : 'Skip back & enter details'}
+                  </Button>
+
                   <Button
+                    variant="secondary"
                     onClick={() => {
                       triggerHaptic(8);
                       startCamera();
@@ -964,7 +961,7 @@ export function AddIdScanPage() {
                     <span>
                       {cameraState === 'starting'
                         ? 'Opening camera…'
-                        : 'Allow camera'}
+                        : 'Take photo with camera'}
                     </span>
                   </Button>
 
@@ -975,12 +972,29 @@ export function AddIdScanPage() {
                     <ImageIcon size={18} strokeWidth={1.5} />
                     <span>Upload from gallery</span>
                   </Button>
+                </div>
 
-                  <Button variant="plain" onClick={handleSkipCurrentStep}>
-                    {side === 'front'
-                      ? 'Skip photos & enter details'
-                      : 'Skip back side'}
-                  </Button>
+                {/* Subtle compact optional card outline */}
+                <div
+                  style={{
+                    width: '100%',
+                    maxWidth: 260,
+                    margin: 'var(--space-8) auto 0',
+                    aspectRatio: '16 / 10',
+                    borderRadius: 'var(--radius-card)',
+                    backgroundColor: 'var(--color-bg-secondary)',
+                    border: '1.5px dashed var(--color-divider-strong)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 'var(--space-8)',
+                    color: 'var(--color-text-secondary)',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Camera size={24} strokeWidth={1.5} />
+                  <span className="text-caption">{sideLabel}</span>
                 </div>
               </div>
             )}

@@ -174,10 +174,17 @@ async function uploadImageIfDataUrl(
   const storage = getFirebaseStorage();
   if (!storage) return { url: null, skipped: true };
 
+  // Set short retry timeout so a missing/unconfigured Storage bucket never hangs saving
   try {
+    storage.maxUploadRetryTime = 4000;
     const imageRef = ref(storage, `users/${uid}/ids/${idDocId}/${side}.jpg`);
-    await uploadString(imageRef, value, 'data_url');
-    const url = await getDownloadURL(imageRef);
+    const uploadPromise = uploadString(imageRef, value, 'data_url').then(() =>
+      getDownloadURL(imageRef)
+    );
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      window.setTimeout(() => reject(new Error('STORAGE_TIMEOUT')), 5000);
+    });
+    const url = await Promise.race([uploadPromise, timeoutPromise]);
     return { url, skipped: false };
   } catch (err) {
     console.warn(`Skipped uploading ${side} ID image:`, err);
@@ -193,18 +200,21 @@ export function mapSaveError(error: unknown): string {
 
   switch (code) {
     case 'permission-denied':
-      return 'Permission denied. Make sure you are signed in and Firestore rules are deployed.';
+      return 'Permission denied (permission-denied). Sign out, sign back in, and try again.';
     case 'unavailable':
-      return 'You appear to be offline or the database is unreachable. Please try again.';
+      return 'You appear to be offline or the database is unreachable (unavailable).';
     case 'failed-precondition':
-      return 'Database is not ready yet. Please try again in a moment.';
+      return 'Database is not ready yet (failed-precondition). Please try again in a moment.';
     case 'unauthenticated':
       return 'Your session expired. Please sign in again.';
     case 'invalid-argument':
-      return 'Some ID details are invalid. Please check your dates and fields.';
+      return 'Some ID details are invalid (invalid-argument). Please check your dates and fields.';
     default:
       if (error instanceof Error && error.message.toLowerCase().includes('offline')) {
         return 'You appear to be offline. Check your connection and try again.';
+      }
+      if (code) {
+        return `Could not save this ID (${code}). Please try again.`;
       }
       return 'Could not save this ID right now. Please try again.';
   }
@@ -249,26 +259,30 @@ export async function saveIdToFirebase(
     { merge: true }
   );
 
-  // Remove old reminders for this ID and write the new ones
-  const remindersRef = collection(db, 'users', uid, 'reminders');
-  const existing = await getDocs(
-    query(remindersRef, where('idDocumentId', '==', idDoc.id))
-  );
-  await Promise.all(
-    existing.docs
-      .filter((item) => item.data().sent !== true)
-      .map((item) => deleteDoc(item.ref))
-  );
+  // Sync reminders for this ID (best-effort so a reminder query hiccup never hides a saved ID)
+  try {
+    const remindersRef = collection(db, 'users', uid, 'reminders');
+    const existing = await getDocs(
+      query(remindersRef, where('idDocumentId', '==', idDoc.id))
+    );
+    await Promise.all(
+      existing.docs
+        .filter((item) => item.data().sent !== true)
+        .map((item) => deleteDoc(item.ref))
+    );
 
-  await Promise.all(
-    reminders.map((reminder) =>
-      setDoc(doc(db, 'users', uid, 'reminders', reminder.id), {
-        ...reminder,
-        ownerId: uid,
-        updatedAt: serverTimestamp(),
-      })
-    )
-  );
+    await Promise.all(
+      reminders.map((reminder) =>
+        setDoc(doc(db, 'users', uid, 'reminders', reminder.id), {
+          ...reminder,
+          ownerId: uid,
+          updatedAt: serverTimestamp(),
+        })
+      )
+    );
+  } catch (reminderErr) {
+    console.warn('ID saved, but reminder sync failed:', reminderErr);
+  }
 
   return {
     savedDoc,
