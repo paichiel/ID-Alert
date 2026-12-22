@@ -67,18 +67,18 @@ export function SplashPage() {
     >
       <motion.div
         initial={
-          prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92 }
+          prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.88 }
         }
         animate={{ opacity: 1, scale: 1 }}
         transition={{
-          opacity: { duration: 0.45, ease: 'easeOut' },
-          scale: { type: 'spring', stiffness: 300, damping: 28, mass: 0.9 },
+          opacity: { duration: 0.4, ease: 'easeOut' },
+          scale: { type: 'spring', stiffness: 300, damping: 24, mass: 0.85 },
         }}
       >
         <AppLogo
-          size={104}
+          size={116}
           ringBell={!prefersReducedMotion}
-          ringDelay={0.6}
+          ringDelay={0.45}
           showLabel
         />
       </motion.div>

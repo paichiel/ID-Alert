@@ -200,6 +200,21 @@ p {
   animation: spin 0.8s linear infinite;
 }
 
+/* Brand logo adapts cleanly: blue on light mode, crisp white on dark mode */
+.brand-logo-fill {
+  fill: var(--color-blue);
+}
+
+:root[data-theme='dark'] .brand-logo-fill {
+  fill: #FFFFFF;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .brand-logo-fill {
+    fill: #FFFFFF;
+  }
+}
+
 /* Small iPhone screens (SE / mini width <= 355px) */
 @media (max-width: 355px) {
   :root {

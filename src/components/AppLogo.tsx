@@ -1,28 +1,30 @@
+import { useId } from 'react';
 import { motion } from 'framer-motion';
 
 interface AppLogoProps {
-  /** Icon width in pixels */
+  /** Icon size in pixels */
   size?: number;
-  /** Play the subtle bell ring wiggle on mount */
+  /** Play the welcoming bell ring/shake animation on mount */
   ringBell?: boolean;
-  /** Optional delay before the bell starts ringing (seconds) */
+  /** Optional delay before the bell starts shaking (seconds) */
   ringDelay?: number;
   /** Show the "ID Alerts" wordmark underneath */
   showLabel?: boolean;
 }
 
 /**
- * Simple, flat ID Alerts mark: a 16:10 blue ID card with a small bell on its top-right corner.
- * Strictly flat colours (no gradients, no glow, no blur).
+ * Official ID Alerts logo:
+ * Bold bell silhouette with a person cutout inside and a swinging clapper underneath.
+ * Uses an SVG mask so the cutout stays crisp on light, dark, and coloured backgrounds.
  */
 export function AppLogo({
-  size = 96,
+  size = 104,
   ringBell = false,
-  ringDelay = 0.55,
+  ringDelay = 0.45,
   showLabel = true,
 }: AppLogoProps) {
-  const height = Math.round(size * 0.72);
-  const bellBadgeSize = Math.round(size * 0.36);
+  const rawId = useId();
+  const maskId = `id-alerts-bell-mask-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
   return (
     <div
@@ -34,130 +36,88 @@ export function AppLogo({
         userSelect: 'none',
       }}
     >
-      <div
+      <motion.div
         style={{
-          position: 'relative',
           width: size,
-          height,
+          height: size,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
+          transformOrigin: '50% 10%',
         }}
+        initial={{ rotate: 0 }}
+        animate={
+          ringBell
+            ? {
+                rotate: [0, -14, 13, -10, 8, -4, 2, 0],
+              }
+            : { rotate: 0 }
+        }
+        transition={
+          ringBell
+            ? {
+                duration: 1.05,
+                delay: ringDelay,
+                ease: 'easeInOut',
+              }
+            : undefined
+        }
       >
-        {/* Flat rounded ID card body */}
         <svg
           width={size}
-          height={height}
-          viewBox="0 0 96 68"
+          height={size}
+          viewBox="0 0 120 120"
           fill="none"
-          aria-hidden="true"
-          style={{
-            display: 'block',
-            boxShadow: 'var(--shadow-card)',
-            borderRadius: 16,
-          }}
+          role="img"
+          aria-label="ID Alerts logo"
+          style={{ display: 'block', overflow: 'visible' }}
         >
-          <rect x="0" y="0" width="96" height="68" rx="16" fill="#1F5FE0" />
-          {/* Simple portrait silhouette */}
-          <circle cx="26" cy="29" r="7.5" fill="#FFFFFF" />
-          <path
-            d="M15 49C15 42.9249 19.9249 38 26 38C32.0751 38 37 42.9249 37 49V50H15V49Z"
-            fill="#FFFFFF"
-          />
-          {/* Minimal card text lines */}
-          <rect
-            x="46"
-            y="25"
-            width="34"
-            height="5"
-            rx="2.5"
-            fill="#FFFFFF"
-            fillOpacity="0.95"
-          />
-          <rect
-            x="46"
-            y="36"
-            width="24"
-            height="4"
-            rx="2"
-            fill="#FFFFFF"
-            fillOpacity="0.72"
-          />
-          <rect
-            x="46"
-            y="45"
-            width="16"
-            height="4"
-            rx="2"
-            fill="#FFFFFF"
-            fillOpacity="0.52"
+          <defs>
+            <mask id={maskId}>
+              <rect x="0" y="0" width="120" height="120" fill="#FFFFFF" />
+              {/* Person head cutout */}
+              <circle cx="60" cy="51" r="15" fill="#000000" />
+              {/* Person shoulders / torso arch cutout */}
+              <path
+                d="M34 99C34 81.5 45.6 70.5 60 70.5C74.4 70.5 86 81.5 86 99V101H34V99Z"
+                fill="#000000"
+              />
+            </mask>
+          </defs>
+
+          {/* Main bell silhouette with person cutout */}
+          <g mask={`url(#${maskId})`} className="brand-logo-fill">
+            {/* Top knob */}
+            <circle cx="60" cy="17.5" r="8" />
+            {/* Bell dome + flared skirt */}
+            <path d="M60 20C39 20 27 33 25.5 54C24.2 71 21 80.5 14 88.2C10.8 91.7 13.3 97.5 18.2 97.5H101.8C106.7 97.5 109.2 91.7 106 88.2C99 80.5 95.8 71 94.5 54C93 33 81 20 60 20Z" />
+          </g>
+
+          {/* Clapper swings slightly out of phase for natural bell motion */}
+          <motion.path
+            d="M49 102.5H71C70.4 109.5 65.8 114.2 60 114.2C54.2 114.2 49.6 109.5 49 102.5Z"
+            className="brand-logo-fill"
+            style={{ transformOrigin: '60px 88px' }}
+            initial={{ rotate: 0 }}
+            animate={
+              ringBell
+                ? {
+                    rotate: [0, 10, -10, 7, -5, 3, -1, 0],
+                  }
+                : { rotate: 0 }
+            }
+            transition={
+              ringBell
+                ? {
+                    duration: 1.15,
+                    delay: ringDelay + 0.06,
+                    ease: 'easeInOut',
+                  }
+                : undefined
+            }
           />
         </svg>
-
-        {/* Small bell badge on the top-right corner */}
-        <div
-          style={{
-            position: 'absolute',
-            top: -Math.round(bellBadgeSize * 0.28),
-            right: -Math.round(bellBadgeSize * 0.24),
-            width: bellBadgeSize + 6,
-            height: bellBadgeSize + 6,
-            borderRadius: '50%',
-            backgroundColor: 'var(--color-bg)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 3,
-          }}
-        >
-          <div
-            style={{
-              width: '100%',
-              height: '100%',
-              borderRadius: '50%',
-              backgroundColor: 'var(--color-blue)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <motion.svg
-              width={Math.round(bellBadgeSize * 0.56)}
-              height={Math.round(bellBadgeSize * 0.56)}
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-              style={{ transformOrigin: '12px 3px' }}
-              initial={{ rotate: 0 }}
-              animate={
-                ringBell
-                  ? { rotate: [0, -15, 13, -10, 7, -3, 0] }
-                  : { rotate: 0 }
-              }
-              transition={
-                ringBell
-                  ? {
-                      duration: 0.75,
-                      delay: ringDelay,
-                      ease: 'easeInOut',
-                    }
-                  : undefined
-              }
-            >
-              <path
-                d="M18 8.5C18 5.18629 15.3137 2.5 12 2.5C8.68629 2.5 6 5.18629 6 8.5C6 15.5 3.5 17 3.5 17H20.5C20.5 17 18 15.5 18 8.5Z"
-                fill="#FFFFFF"
-              />
-              <path
-                d="M10.2 19.2C10.5 20.1 11.2 20.7 12 20.7C12.8 20.7 13.5 20.1 13.8 19.2"
-                stroke="#FFFFFF"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-              />
-            </motion.svg>
-          </div>
-        </div>
-      </div>
+      </motion.div>
 
       {showLabel && (
         <span
