@@ -1,0 +1,25 @@
+# Dependencies & build outputs
+node_modules
+dist
+dist-ssr
+functions/lib
+*.tsbuildinfo
+
+# Local env files (never commit keys)
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode
+.idea
+
+# Firebase
+.firebase
+firebase-debug.log

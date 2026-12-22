@@ -1,0 +1,10 @@
+{
+  "name": "ID Alerts",
+  "short_name": "ID Alerts",
+  "description": "Save your identity documents securely and get reminded before they expire.",
+  "start_url": "/splash",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#1F5FE0",
+  "orientation": "portrait"
+}

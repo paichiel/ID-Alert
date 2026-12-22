@@ -1,0 +1,26 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Helper: user is signed in and accessing only their own UID folder
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Strict per-user ID scan storage: users/{uid}/ids/{idId}/{fileName}
+    // Only image files (JPEG, PNG, WebP) up to 10 MB are allowed.
+    match /users/{uid}/ids/{idId}/{fileName} {
+      allow read: if isOwner(uid);
+      allow delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && fileName in ['front.jpg', 'back.jpg', 'front.png', 'back.png', 'front.webp', 'back.webp']
+        && request.resource != null
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
+    // Deny everything else by default
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
