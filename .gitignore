@@ -23,3 +23,11 @@ Thumbs.db
 # Firebase
 .firebase
 firebase-debug.log
+
+# Android build artifacts (APKs and signing keys never committed to Git)
+*.apk
+*.aab
+*.jks
+*.keystore
+android/local.properties
+android/keystore.properties
