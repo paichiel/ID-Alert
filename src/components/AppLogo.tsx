@@ -1,14 +1,17 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 
 interface AppLogoProps {
   /** Icon size in pixels */
   size?: number;
-  /** Kept for compatibility; logo renders cleanly without distracting split animations */
+  /** Play the smooth welcoming bell ring animation on mount */
   ringBell?: boolean;
-  /** Kept for compatibility */
+  /** Optional delay before the bell starts ringing (seconds) */
   ringDelay?: number;
   /** Show the "ID Alerts" wordmark underneath */
   showLabel?: boolean;
+  /** Allow tapping/clicking the logo to replay the bell ring */
+  interactive?: boolean;
 }
 
 const BELL_BODY_PATH =
@@ -19,51 +22,163 @@ const CLAPPER_PATH =
 
 /**
  * Official ID Alerts logo:
- * Bold bell silhouette with a person cutout inside and clapper underneath.
- * Adapts automatically: #1F5FE0 blue in light mode, white in dark mode.
+ * Always rendered in brand blue (#1F5FE0) with the person cutout showing the
+ * background (black in dark mode, white in light mode), paired with a smooth
+ * welcoming bell-ring animation on mount and tap/hover.
  */
 export function AppLogo({
   size = 88,
+  ringBell = false,
+  ringDelay = 0.25,
   showLabel = true,
+  interactive = false,
 }: AppLogoProps) {
   const rawId = useId();
   const maskId = `id-alerts-mask-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const prefersReducedMotion = useReducedMotion();
+  const [ringCount, setRingCount] = useState(ringBell ? 1 : 0);
+
+  const shouldAnimate = !prefersReducedMotion && ringCount > 0;
+  const activeDelay = ringCount === 1 && ringBell ? ringDelay : 0;
+
+  const triggerRing = () => {
+    if (!interactive || prefersReducedMotion) return;
+    setRingCount((c) => c + 1);
+  };
 
   return (
     <div
+      onMouseEnter={interactive ? triggerRing : undefined}
+      onClick={interactive ? triggerRing : undefined}
       style={{
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         gap: showLabel ? 'var(--space-16)' : 0,
         userSelect: 'none',
+        cursor: interactive ? 'pointer' : 'default',
       }}
     >
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 120 120"
-        fill="none"
-        role="img"
-        aria-label="ID Alerts logo"
-        style={{ display: 'block' }}
+      <motion.div
+        key={`bell-${ringCount}`}
+        style={{
+          width: size,
+          height: size,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          transformOrigin: '50% 10%',
+          position: 'relative',
+        }}
+        initial={{ rotate: 0 }}
+        animate={
+          shouldAnimate
+            ? {
+                rotate: [0, -14, 12, -9, 6, -3, 1, 0],
+              }
+            : { rotate: 0 }
+        }
+        transition={
+          shouldAnimate
+            ? {
+                duration: 1.05,
+                delay: activeDelay,
+                ease: 'easeInOut',
+              }
+            : undefined
+        }
       >
-        <defs>
-          <mask id={maskId}>
-            <rect x="0" y="0" width="120" height="120" fill="#FFFFFF" />
-            <circle cx="60" cy="51" r="15" fill="#000000" />
-            <path
-              d="M34 99C34 81.5 45.6 70.5 60 70.5C74.4 70.5 86 81.5 86 99V101H34V99Z"
-              fill="#000000"
-            />
-          </mask>
-        </defs>
-        <g mask={`url(#${maskId})`} className="brand-logo-fill">
-          <circle cx="60" cy="17.5" r="8" />
-          <path d={BELL_BODY_PATH} />
-        </g>
-        <path d={CLAPPER_PATH} className="brand-logo-fill" />
-      </svg>
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 120 120"
+          fill="none"
+          role="img"
+          aria-label="ID Alerts logo"
+          style={{ display: 'block', overflow: 'visible' }}
+        >
+          <defs>
+            <mask id={maskId}>
+              <rect x="0" y="0" width="120" height="120" fill="#FFFFFF" />
+              {/* Person head cutout (shows black in dark mode, white in light mode) */}
+              <circle cx="60" cy="51" r="15" fill="#000000" />
+              {/* Person shoulders cutout */}
+              <path
+                d="M34 99C34 81.5 45.6 70.5 60 70.5C74.4 70.5 86 81.5 86 99V101H34V99Z"
+                fill="#000000"
+              />
+            </mask>
+          </defs>
+
+          {/* Subtle pulsing blue ring arcs on each side while ringing */}
+          {shouldAnimate && (
+            <>
+              <motion.path
+                d="M10 47C5.8 55 5.8 65 10 73"
+                className="brand-logo-stroke"
+                strokeWidth="3"
+                strokeLinecap="round"
+                initial={{ opacity: 0, x: 3 }}
+                animate={{
+                  opacity: [0, 0.85, 0, 0.55, 0],
+                  x: [3, -3, -7, -3, -7],
+                }}
+                transition={{
+                  duration: 0.95,
+                  delay: activeDelay + 0.08,
+                  ease: 'easeOut',
+                }}
+              />
+              <motion.path
+                d="M110 47C114.2 55 114.2 65 110 73"
+                className="brand-logo-stroke"
+                strokeWidth="3"
+                strokeLinecap="round"
+                initial={{ opacity: 0, x: -3 }}
+                animate={{
+                  opacity: [0, 0.85, 0, 0.55, 0],
+                  x: [-3, 3, 7, 3, 7],
+                }}
+                transition={{
+                  duration: 0.95,
+                  delay: activeDelay + 0.08,
+                  ease: 'easeOut',
+                }}
+              />
+            </>
+          )}
+
+          {/* Main blue bell silhouette with crisp person cutout */}
+          <g mask={`url(#${maskId})`} className="brand-logo-fill">
+            <circle cx="60" cy="17.5" r="8" />
+            <path d={BELL_BODY_PATH} />
+          </g>
+
+          {/* Blue clapper swings slightly out of phase for realistic bell motion */}
+          <motion.path
+            d={CLAPPER_PATH}
+            className="brand-logo-fill"
+            style={{ transformOrigin: '60px 88px' }}
+            initial={{ rotate: 0 }}
+            animate={
+              shouldAnimate
+                ? {
+                    rotate: [0, 11, -11, 8, -5, 3, -1, 0],
+                  }
+                : { rotate: 0 }
+            }
+            transition={
+              shouldAnimate
+                ? {
+                    duration: 1.12,
+                    delay: activeDelay + 0.06,
+                    ease: 'easeInOut',
+                  }
+                : undefined
+            }
+          />
+        </svg>
+      </motion.div>
 
       {showLabel && (
         <span
@@ -75,7 +190,7 @@ export function AppLogo({
             lineHeight: 1.12,
           }}
         >
-          ID Alerts
+          ID <span style={{ color: 'var(--color-blue)' }}>Alerts</span>
         </span>
       )}
     </div>

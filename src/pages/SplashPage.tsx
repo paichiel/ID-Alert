@@ -17,7 +17,7 @@ export function SplashPage() {
     if (authLoading) return;
     const timer = window.setTimeout(() => {
       navigate(isAuthenticated ? ROUTES.home : ROUTES.login, { replace: true });
-    }, 900);
+    }, 1550);
     return () => window.clearTimeout(timer);
   }, [authLoading, isAuthenticated, navigate]);
 
@@ -37,7 +37,7 @@ export function SplashPage() {
         zIndex: 40,
       }}
     >
-      <AppLogo size={96} showLabel />
+      <AppLogo size={104} ringBell ringDelay={0.2} interactive showLabel />
       {authLoading && (
         <Loader2
           size={18}

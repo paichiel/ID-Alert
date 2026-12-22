@@ -432,31 +432,14 @@ p {
   animation: spin 0.8s linear infinite;
 }
 
-/* Brand logo adapts cleanly: blue on light mode, crisp white on dark mode */
+/* Brand logo stays consistently blue (#1F5FE0) in both light and dark mode,
+   so the person cutout reveals white in light mode and black in dark mode. */
 .brand-logo-fill {
   fill: var(--color-blue);
 }
 
 .brand-logo-stroke {
   stroke: var(--color-blue);
-}
-
-:root[data-theme='dark'] .brand-logo-fill {
-  fill: #FFFFFF;
-}
-
-:root[data-theme='dark'] .brand-logo-stroke {
-  stroke: #FFFFFF;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .brand-logo-fill {
-    fill: #FFFFFF;
-  }
-
-  :root:not([data-theme='light']) .brand-logo-stroke {
-    stroke: #FFFFFF;
-  }
 }
 
 /* Small iPhone screens (SE / mini width <= 355px) */

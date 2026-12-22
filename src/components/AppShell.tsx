@@ -107,7 +107,7 @@ export function AppShell() {
       {!isAuthPage && (
         <aside className="desktop-sidebar" aria-label="Primary navigation">
           <div className="sidebar-brand">
-            <AppLogo size={32} showLabel={false} />
+            <AppLogo size={32} showLabel={false} interactive />
             <span
               style={{
                 fontSize: 'var(--text-section)',
@@ -116,7 +116,7 @@ export function AppShell() {
                 color: 'var(--color-text)',
               }}
             >
-              ID Alerts
+              ID <span style={{ color: 'var(--color-blue)' }}>Alerts</span>
             </span>
           </div>
 

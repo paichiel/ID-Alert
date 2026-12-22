@@ -231,7 +231,7 @@ export function LoginPage() {
             textAlign: 'center',
           }}
         >
-          <AppLogo size={68} showLabel />
+          <AppLogo size={76} ringBell ringDelay={0.25} interactive showLabel />
           <p
             className="text-body"
             style={{ color: 'var(--color-text-secondary)' }}
