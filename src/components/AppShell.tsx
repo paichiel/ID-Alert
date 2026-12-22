@@ -227,7 +227,7 @@ export function AppShell() {
           )}
         </AnimatePresence>
 
-        {/* Smooth route transitions */}
+        {/* Smooth enter transition without mode="wait" so React Router redirects never stall blank */}
         <div
           style={{
             position: 'relative',
@@ -238,24 +238,21 @@ export function AppShell() {
             overflow: 'hidden',
           }}
         >
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={location.pathname}
-              initial={{ opacity: 0.85, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0.85, y: -4 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              style={{
-                flex: 1,
-                display: 'flex',
-                flexDirection: 'column',
-                minHeight: 0,
-                width: '100%',
-              }}
-            >
-              <Outlet />
-            </motion.div>
-          </AnimatePresence>
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0.92, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            style={{
+              flex: 1,
+              display: 'flex',
+              flexDirection: 'column',
+              minHeight: 0,
+              width: '100%',
+            }}
+          >
+            <Outlet />
+          </motion.div>
         </div>
 
         {/* Mobile bottom tab bar (hidden on desktop via CSS) */}
