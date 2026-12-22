@@ -122,7 +122,7 @@ export function buildScheduledReminders(
       timezone,
       subject: getReminderSubject(idDoc.label, rule.daysBefore),
       expiryDate: idDoc.expiryDate,
-      recipientEmail: options.recipientEmail ?? null,
+      recipientEmail: options.recipientEmail?.trim() || null,
       channel,
       sent: false,
       sentAt: null,
@@ -167,39 +167,76 @@ async function uploadImageIfDataUrl(
   idDocId: string,
   side: 'front' | 'back',
   value?: string | null
-): Promise<string | null> {
-  if (!value) return null;
-  if (!value.startsWith('data:')) return value;
+): Promise<{ url: string | null; skipped: boolean }> {
+  if (!value) return { url: null, skipped: false };
+  if (!value.startsWith('data:')) return { url: value, skipped: false };
 
   const storage = getFirebaseStorage();
-  if (!storage) return null;
+  if (!storage) return { url: null, skipped: true };
 
-  const imageRef = ref(storage, `users/${uid}/ids/${idDocId}/${side}.jpg`);
-  await uploadString(imageRef, value, 'data_url');
-  return getDownloadURL(imageRef);
+  try {
+    const imageRef = ref(storage, `users/${uid}/ids/${idDocId}/${side}.jpg`);
+    await uploadString(imageRef, value, 'data_url');
+    const url = await getDownloadURL(imageRef);
+    return { url, skipped: false };
+  } catch (err) {
+    console.warn(`Skipped uploading ${side} ID image:`, err);
+    return { url: null, skipped: true };
+  }
+}
+
+export function mapSaveError(error: unknown): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code: unknown }).code)
+      : '';
+
+  switch (code) {
+    case 'permission-denied':
+      return 'Permission denied. Make sure you are signed in and Firestore rules are deployed.';
+    case 'unavailable':
+      return 'You appear to be offline or the database is unreachable. Please try again.';
+    case 'failed-precondition':
+      return 'Database is not ready yet. Please try again in a moment.';
+    case 'unauthenticated':
+      return 'Your session expired. Please sign in again.';
+    case 'invalid-argument':
+      return 'Some ID details are invalid. Please check your dates and fields.';
+    default:
+      if (error instanceof Error && error.message.toLowerCase().includes('offline')) {
+        return 'You appear to be offline. Check your connection and try again.';
+      }
+      return 'Could not save this ID right now. Please try again.';
+  }
+}
+
+export interface SaveIdResult {
+  savedDoc: IdDocument;
+  imagesSkipped: boolean;
 }
 
 /**
- * Persists an ID document, its front/back scans (Firebase Storage),
+ * Persists an ID document, its optional front/back scans (Firebase Storage),
  * and replaces its unsent scheduled reminders under users/{uid}/...
+ * If Firebase Storage is unavailable or not enabled yet, details & reminders still save.
  */
 export async function saveIdToFirebase(
   uid: string,
   idDoc: IdDocument,
   reminders: ScheduledReminder[]
-): Promise<IdDocument> {
+): Promise<SaveIdResult> {
   const db = getFirebaseDb();
-  if (!db) return idDoc;
+  if (!db) return { savedDoc: idDoc, imagesSkipped: false };
 
-  const [frontUrl, backUrl] = await Promise.all([
+  const [frontResult, backResult] = await Promise.all([
     uploadImageIfDataUrl(uid, idDoc.id, 'front', idDoc.frontImage),
     uploadImageIfDataUrl(uid, idDoc.id, 'back', idDoc.backImage),
   ]);
 
   const savedDoc: IdDocument = {
     ...idDoc,
-    frontImage: frontUrl,
-    backImage: backUrl,
+    frontImage: frontResult.url,
+    backImage: backResult.url,
   };
 
   await setDoc(
@@ -233,7 +270,10 @@ export async function saveIdToFirebase(
     )
   );
 
-  return savedDoc;
+  return {
+    savedDoc,
+    imagesSkipped: frontResult.skipped || backResult.skipped,
+  };
 }
 
 /**

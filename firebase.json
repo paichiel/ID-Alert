@@ -1,4 +1,18 @@
 {
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "ID Alerts",
+        "supportEmail": "paichiel@gmail.com",
+        "authorizedRedirectUris": [
+          "https://id-alerts.firebaseapp.com/__/auth/handler",
+          "https://id-alerts.web.app/__/auth/handler",
+          "http://localhost:5173"
+        ]
+      }
+    }
+  },
   "functions": [
     {
       "source": "functions",
@@ -18,5 +32,26 @@
   },
   "storage": {
     "rules": "storage.rules"
+  },
+  "hosting": {
+    "public": "dist",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ],
+    "headers": [
+      {
+        "source": "/firebase-messaging-sw.js",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      }
+    ]
   }
 }

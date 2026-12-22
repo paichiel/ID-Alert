@@ -297,9 +297,22 @@ export function AddIdScanPage() {
     setFlashNotice('');
   };
 
+  const handleSkipAllPhotos = () => {
+    triggerHaptic(6);
+    finishScan(null, null);
+  };
+
   const handleSkipBack = () => {
     triggerHaptic(6);
     finishScan(frontImage, null);
+  };
+
+  const handleSkipCurrentStep = () => {
+    if (side === 'front') {
+      handleSkipAllPhotos();
+    } else {
+      handleSkipBack();
+    }
   };
 
   const handleSelectType = (option: IdTypeOption) => {
@@ -332,6 +345,24 @@ export function AddIdScanPage() {
     setStep('scan');
   };
 
+  const handleSkipOtherPhotos = () => {
+    if (!customName.trim()) {
+      setCustomNameError('Enter a name for this ID.');
+      return;
+    }
+    triggerHaptic(6);
+    setCustomNameError('');
+    stopCamera();
+    if (!selectedOption) return;
+    setPendingDraft({
+      type: selectedOption.cardType,
+      label: customName.trim(),
+      frontImage: null,
+      backImage: null,
+    });
+    navigate(ROUTES.editId('new'));
+  };
+
   const handleBackNavigation = () => {
     triggerHaptic(6);
     if (step === 'scan') {
@@ -351,11 +382,9 @@ export function AddIdScanPage() {
   const sideLabel =
     side === 'front'
       ? isPassport
-        ? 'Photo page'
-        : 'Front'
-      : isPassport
-      ? 'Back (optional)'
-      : 'Back';
+        ? 'Photo page (optional)'
+        : 'Front (optional)'
+      : 'Back (optional)';
 
   const progressText = side === 'front' ? '1 of 2' : '2 of 2';
 
@@ -400,7 +429,7 @@ export function AddIdScanPage() {
           >
             <CollapsingHeader
               title="Add ID"
-              subtitle="Choose the type of document you want to save."
+              subtitle="Choose the type of document you want to save. Photos are optional."
               scrollTop={scrollTop}
               leftAction={
                 <button
@@ -484,6 +513,9 @@ export function AddIdScanPage() {
                     }}
                   />
                   <Button onClick={handleContinueOther}>Continue to scan</Button>
+                  <Button variant="secondary" onClick={handleSkipOtherPhotos}>
+                    Skip photos & enter details
+                  </Button>
                 </motion.div>
               )}
             </div>
@@ -571,10 +603,10 @@ export function AddIdScanPage() {
                       <ZapOff size={18} strokeWidth={1.5} />
                     )}
                   </button>
-                ) : isPassport && side === 'back' ? (
+                ) : (
                   <button
                     type="button"
-                    onClick={handleSkipBack}
+                    onClick={handleSkipCurrentStep}
                     style={{
                       fontSize: 'var(--text-body)',
                       fontWeight: 'var(--weight-strong)',
@@ -583,7 +615,7 @@ export function AddIdScanPage() {
                   >
                     Skip
                   </button>
-                ) : null}
+                )}
               </div>
             </header>
 
@@ -834,23 +866,19 @@ export function AddIdScanPage() {
                       />
                     </motion.button>
 
-                    {isPassport && side === 'back' ? (
-                      <button
-                        type="button"
-                        onClick={handleSkipBack}
-                        style={{
-                          justifySelf: 'end',
-                          color: '#FFFFFF',
-                          fontSize: 'var(--text-body)',
-                          fontWeight: 'var(--weight-strong)',
-                          padding: '8px 0',
-                        }}
-                      >
-                        Skip
-                      </button>
-                    ) : (
-                      <div />
-                    )}
+                    <button
+                      type="button"
+                      onClick={handleSkipCurrentStep}
+                      style={{
+                        justifySelf: 'end',
+                        color: '#FFFFFF',
+                        fontSize: 'var(--text-body)',
+                        fontWeight: 'var(--weight-strong)',
+                        padding: '8px 0',
+                      }}
+                    >
+                      Skip
+                    </button>
                   </div>
                 </div>
               </div>
@@ -885,7 +913,9 @@ export function AddIdScanPage() {
                   >
                     {isPassport && side === 'back'
                       ? 'Passports only need the photo page. You can add the back page or skip this step.'
-                      : 'Allow camera access to scan your ID clearly. Your photos stay private and are only saved when you confirm.'}
+                      : side === 'front'
+                      ? 'Photos are optional. Scan your ID with the camera, upload from your gallery, or skip to type in your details.'
+                      : 'Adding the back side is optional. Scan it now, upload a photo, or skip to continue.'}
                   </p>
                 </div>
 
@@ -946,11 +976,11 @@ export function AddIdScanPage() {
                     <span>Upload from gallery</span>
                   </Button>
 
-                  {isPassport && side === 'back' && (
-                    <Button variant="plain" onClick={handleSkipBack}>
-                      Skip back side
-                    </Button>
-                  )}
+                  <Button variant="plain" onClick={handleSkipCurrentStep}>
+                    {side === 'front'
+                      ? 'Skip photos & enter details'
+                      : 'Skip back side'}
+                  </Button>
                 </div>
               </div>
             )}

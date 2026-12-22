@@ -40,6 +40,7 @@ import { IOS_SPRING, triggerHaptic } from '../lib/haptics';
 import {
   buildScheduledReminders,
   deleteIdFromFirebase,
+  mapSaveError,
   saveIdToFirebase,
   to24HourTime,
 } from '../services/idService';
@@ -230,14 +231,22 @@ export function IdDetailPage() {
 
     try {
       let persisted = updatedDoc;
+      let imagesSkipped = false;
       if (isFirebaseConfigured() && authUser?.uid) {
-        persisted = await saveIdToFirebase(authUser.uid, updatedDoc, scheduled);
+        const result = await saveIdToFirebase(authUser.uid, updatedDoc, scheduled);
+        persisted = result.savedDoc;
+        imagesSkipped = result.imagesSkipped;
       }
       saveDocument(persisted, scheduled);
       setRenewSheetOpen(false);
-      showToast('ID renewed. Reminders reset.');
-    } catch {
-      setRenewError('Could not update this ID right now.');
+      showToast(
+        imagesSkipped
+          ? 'ID renewed (photos skipped). Reminders reset.'
+          : 'ID renewed. Reminders reset.'
+      );
+    } catch (err) {
+      console.error('Failed to renew ID:', err);
+      setRenewError(mapSaveError(err));
     } finally {
       setRenewing(false);
     }

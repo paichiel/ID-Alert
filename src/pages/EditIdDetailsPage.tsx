@@ -21,7 +21,11 @@ import {
 } from '../lib/dates';
 import { isFirebaseConfigured } from '../lib/firebase';
 import { IOS_SPRING, triggerHaptic } from '../lib/haptics';
-import { buildScheduledReminders, saveIdToFirebase } from '../services/idService';
+import {
+  buildScheduledReminders,
+  mapSaveError,
+  saveIdToFirebase,
+} from '../services/idService';
 import {
   DEFAULT_REMINDERS,
   IdDocument,
@@ -236,17 +240,27 @@ export function EditIdDetailsPage() {
 
     try {
       let persisted = draftDoc;
+      let imagesSkipped = false;
       if (isFirebaseConfigured() && authUser?.uid) {
-        persisted = await saveIdToFirebase(authUser.uid, draftDoc, scheduled);
+        const result = await saveIdToFirebase(authUser.uid, draftDoc, scheduled);
+        persisted = result.savedDoc;
+        imagesSkipped = result.imagesSkipped;
       }
 
       saveDocument(persisted, scheduled);
       setPendingDraft(null);
       setSelectedWalletId(null);
-      showToast(isCreating ? `${initialLabel} saved` : 'Changes saved');
+      showToast(
+        imagesSkipped
+          ? `${initialLabel} saved (photos skipped for now)`
+          : isCreating
+          ? `${initialLabel} saved`
+          : 'Changes saved'
+      );
       navigate(ROUTES.myIds, { replace: true });
-    } catch {
-      setSaveError('Could not save this ID right now. Please try again.');
+    } catch (err) {
+      console.error('Failed to save ID:', err);
+      setSaveError(mapSaveError(err));
     } finally {
       setSaving(false);
     }
@@ -317,73 +331,109 @@ export function EditIdDetailsPage() {
             gap: 'var(--space-24)',
           }}
         >
-          {/* Front and Back scan thumbnails */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: 'var(--space-16)',
-            }}
-          >
-            {[
-              { label: 'Front', src: frontImage },
-              { label: 'Back', src: backImage },
-            ].map((scan) => (
-              <div
-                key={scan.label}
-                style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-8)' }}
-              >
-                {scan.src ? (
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.97 }}
-                    transition={IOS_SPRING}
-                    onClick={() => {
-                      triggerHaptic(6);
-                      setFullscreenImage({ src: scan.src!, label: scan.label });
-                    }}
-                    style={{
-                      width: '100%',
-                      aspectRatio: '16 / 10',
-                      borderRadius: 14,
-                      overflow: 'hidden',
-                      border: '1px solid var(--color-divider)',
-                      backgroundColor: 'var(--color-bg-secondary)',
-                      padding: 0,
-                    }}
-                  >
-                    <img
-                      src={scan.src}
-                      alt={`${initialLabel} ${scan.label}`}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                    />
-                  </motion.button>
-                ) : (
-                  <div
-                    style={{
-                      width: '100%',
-                      aspectRatio: '16 / 10',
-                      borderRadius: 14,
-                      border: '1px dashed var(--color-divider-strong)',
-                      backgroundColor: 'var(--color-bg-secondary)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 4,
-                      color: 'var(--color-text-secondary)',
-                    }}
-                  >
-                    <ImageIcon size={18} strokeWidth={1.5} />
-                    <span className="text-caption">No {scan.label.toLowerCase()}</span>
-                  </div>
-                )}
-                <span className="text-caption" style={{ paddingLeft: 4 }}>
-                  {scan.label}
-                </span>
+          {/* Front and Back scan thumbnails (optional) */}
+          {frontImage || backImage ? (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: 'var(--space-16)',
+              }}
+            >
+              {[
+                { label: 'Front', src: frontImage },
+                { label: 'Back', src: backImage },
+              ].map((scan) => (
+                <div
+                  key={scan.label}
+                  style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-8)' }}
+                >
+                  {scan.src ? (
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.97 }}
+                      transition={IOS_SPRING}
+                      onClick={() => {
+                        triggerHaptic(6);
+                        setFullscreenImage({ src: scan.src!, label: scan.label });
+                      }}
+                      style={{
+                        width: '100%',
+                        aspectRatio: '16 / 10',
+                        borderRadius: 14,
+                        overflow: 'hidden',
+                        border: '1px solid var(--color-divider)',
+                        backgroundColor: 'var(--color-bg-secondary)',
+                        padding: 0,
+                      }}
+                    >
+                      <img
+                        src={scan.src}
+                        alt={`${initialLabel} ${scan.label}`}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      />
+                    </motion.button>
+                  ) : (
+                    <div
+                      style={{
+                        width: '100%',
+                        aspectRatio: '16 / 10',
+                        borderRadius: 14,
+                        border: '1px dashed var(--color-divider-strong)',
+                        backgroundColor: 'var(--color-bg-secondary)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 4,
+                        color: 'var(--color-text-secondary)',
+                      }}
+                    >
+                      <ImageIcon size={18} strokeWidth={1.5} />
+                      <span className="text-caption">No {scan.label.toLowerCase()}</span>
+                    </div>
+                  )}
+                  <span className="text-caption" style={{ paddingLeft: 4 }}>
+                    {scan.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 'var(--space-16)',
+                padding: '12px var(--space-16)',
+                borderRadius: 'var(--radius-group)',
+                backgroundColor: 'var(--color-bg-secondary)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                <ImageIcon size={18} strokeWidth={1.5} color="var(--color-text-secondary)" />
+                <span className="text-caption">No photos added (optional)</span>
               </div>
-            ))}
-          </div>
+              {isCreating && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic(6);
+                    navigate(ROUTES.addId);
+                  }}
+                  style={{
+                    fontSize: 'var(--text-caption)',
+                    fontWeight: 'var(--weight-strong)',
+                    color: 'var(--color-blue)',
+                    flexShrink: 0,
+                  }}
+                >
+                  Add photo
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Grouped details form */}
           <GroupedList header="Details">
