@@ -12,10 +12,10 @@ const db = admin.firestore();
  */
 const RESEND_API_KEY = defineSecret('RESEND_API_KEY');
 const RESEND_FROM_EMAIL = defineString('RESEND_FROM_EMAIL', {
-  default: 'ID Alerts <reminders@idalerts.app>',
+  default: 'ID Alerts <onboarding@resend.dev>',
 });
 const APP_URL = defineString('APP_URL', {
-  default: 'https://idalerts.app',
+  default: 'https://id-alerts.web.app',
 });
 
 interface ReminderDoc {
@@ -84,6 +84,15 @@ function buildSubject(idLabel: string, daysBefore: number): string {
   return `Your ${idLabel} expires in ${daysBefore} days`;
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function buildEmailHtml(params: {
   subject: string;
   idLabel: string;
@@ -91,6 +100,12 @@ function buildEmailHtml(params: {
   tip: string;
   appLink: string;
 }): string {
+  const safeSubject = escapeHtml(params.subject);
+  const safeIdLabel = escapeHtml(params.idLabel);
+  const safeExpiry = escapeHtml(params.expiryReadable);
+  const safeTip = escapeHtml(params.tip);
+  const safeLink = escapeHtml(params.appLink);
+
   return `
 <!doctype html>
 <html lang="en">
@@ -102,20 +117,20 @@ function buildEmailHtml(params: {
             ID Alerts
           </p>
           <h1 style="margin:0;font-size:24px;line-height:1.25;font-weight:600;color:#000000;">
-            ${params.subject}
+            ${safeSubject}
           </h1>
         </td>
       </tr>
       <tr>
         <td style="padding:12px 24px 24px 24px;font-size:16px;line-height:1.5;color:#000000;">
           <p style="margin:0 0 12px 0;">
-            <strong>ID:</strong> ${params.idLabel}<br/>
-            <strong>Expiry date:</strong> ${params.expiryReadable}
+            <strong>ID:</strong> ${safeIdLabel}<br/>
+            <strong>Expiry date:</strong> ${safeExpiry}
           </p>
           <p style="margin:0 0 24px 0;color:#3A3A3C;">
-            ${params.tip}
+            ${safeTip}
           </p>
-          <a href="${params.appLink}" style="display:inline-block;padding:14px 28px;background-color:#1F5FE0;color:#FFFFFF;text-decoration:none;border-radius:9999px;font-size:16px;font-weight:600;">
+          <a href="${safeLink}" style="display:inline-block;padding:14px 28px;background-color:#1F5FE0;color:#FFFFFF;text-decoration:none;border-radius:9999px;font-size:16px;font-weight:600;">
             Open ID Alerts
           </a>
         </td>
@@ -255,8 +270,10 @@ export const sendDailyIdReminders = onSchedule(
       const wantsPush =
         reminder.channel === 'phone' || reminder.channel === 'both';
 
-      try {
-        if (wantsEmail && recipientEmail && apiKey) {
+      const deliveryErrors: unknown[] = [];
+
+      if (wantsEmail && recipientEmail && apiKey) {
+        try {
           await sendResendEmail({
             apiKey,
             from: fromEmail,
@@ -271,9 +288,14 @@ export const sendDailyIdReminders = onSchedule(
             }),
             text: `${subject}\n\nID: ${reminder.idLabel}\nExpiry date: ${expiryReadable}\n${tip}\n\nOpen ID Alerts: ${appLink}`,
           });
+        } catch (err) {
+          deliveryErrors.push(err);
+          console.error(`Failed to send email for reminder ${reminderDoc.id}:`, err);
         }
+      }
 
-        if (wantsPush) {
+      if (wantsPush) {
+        try {
           await sendPushToUser({
             uid,
             title: 'ID Alerts',
@@ -281,8 +303,17 @@ export const sendDailyIdReminders = onSchedule(
             reminderId: reminder.id,
             idDocumentId: reminder.idDocumentId,
           });
+        } catch (err) {
+          deliveryErrors.push(err);
+          console.error(`Failed to send push for reminder ${reminderDoc.id}:`, err);
         }
+      }
 
+      if (deliveryErrors.length > 0) {
+        continue;
+      }
+
+      try {
         // Mark reminder as sent
         await reminderDoc.ref.update({
           sent: true,
@@ -312,7 +343,7 @@ export const sendDailyIdReminders = onSchedule(
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
           });
       } catch (err) {
-        console.error(`Failed to send reminder ${reminderDoc.id}:`, err);
+        console.error(`Failed to finalize reminder ${reminderDoc.id}:`, err);
       }
     }
   }

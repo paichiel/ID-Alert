@@ -1,0 +1,49 @@
+name: Daily ID Reminders
+
+on:
+  schedule:
+    # 08:00 UTC = 09:00 AM Africa/Lagos (WAT, UTC+1 all year)
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+    inputs:
+      test_email:
+        description: 'Optional: send a single test email to this address instead of running due reminders'
+        required: false
+        type: string
+      dry_run:
+        description: 'Log what would be sent without sending anything'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  send-reminders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: functions/package-lock.json
+
+      - name: Install Firebase Admin SDK
+        run: npm ci --prefix functions --omit=dev
+
+      - name: Send due ID reminders
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          RESEND_FROM_EMAIL: ${{ vars.RESEND_FROM_EMAIL }}
+          APP_URL: 'https://id-alerts.web.app'
+          TIME_ZONE: 'Africa/Lagos'
+          TEST_EMAIL: ${{ github.event.inputs.test_email }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: node scripts/sendDailyReminders.mjs

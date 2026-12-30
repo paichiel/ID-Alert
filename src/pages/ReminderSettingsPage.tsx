@@ -155,7 +155,7 @@ export function ReminderSettingsPage() {
       }
     } catch {
       setTestNotice(
-        `Could not reach the email function yet. Deploy functions with RESEND_API_KEY configured to send to ${reminderEmail}.`
+        `Instant test emails aren’t connected on the free plan. You can send a test email to ${reminderEmail} anytime from GitHub Actions (Daily ID Reminders → Run workflow).`
       );
     } finally {
       setSendingTest(false);

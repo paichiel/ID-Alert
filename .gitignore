@@ -9,6 +9,8 @@ functions/lib
 .env
 .env.local
 .env.*.local
+*firebase-adminsdk*.json
+service-account*.json
 
 # Logs
 *.log
