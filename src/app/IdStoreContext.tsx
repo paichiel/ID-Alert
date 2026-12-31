@@ -1,6 +1,7 @@
 import {
   createContext,
   ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -18,7 +19,10 @@ import { isFirebaseConfigured } from '../lib/firebase';
 import { AuthUser, subscribeToAuthState } from '../services/authService';
 import {
   buildScheduledReminders,
+  deleteNotificationFromFirebase,
   fetchUserDataFromFirebase,
+  markAllNotificationsReadInFirebase,
+  markNotificationReadInFirebase,
   remindersToUpcomingNotifications,
   saveReminderPreferencesToFirebase,
   syncAllRemindersToFirebase,
@@ -286,6 +290,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     return unsubscribe;
   }, []);
 
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+  }, []);
+
+  const clearToast = useCallback(() => {
+    setToastMessage(null);
+  }, []);
+
+  const addSentNotification = useCallback((notification: AppNotification) => {
+    setNotifications((prev) => [notification, ...prev]);
+  }, []);
+
   const unreadCount = useMemo(
     () => notifications.filter((n) => !n.read).length,
     [notifications]
@@ -348,16 +364,33 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       },
       notifications,
       unreadCount,
-      markNotificationRead: (id) =>
+      markNotificationRead: (id) => {
         setNotifications((prev) =>
           prev.map((n) => (n.id === id ? { ...n, read: true } : n))
-        ),
-      markAllNotificationsRead: () =>
-        setNotifications((prev) => prev.map((n) => ({ ...n, read: true }))),
-      addSentNotification: (notification) =>
-        setNotifications((prev) => [notification, ...prev]),
-      deleteNotification: (id) =>
-        setNotifications((prev) => prev.filter((n) => n.id !== id)),
+        );
+        if (isFirebaseConfigured() && authUser?.uid && !id.startsWith('upcoming-')) {
+          void markNotificationReadInFirebase(authUser.uid, id).catch(() => undefined);
+        }
+      },
+      markAllNotificationsRead: () => {
+        const unreadPastIds = notifications
+          .filter((n) => !n.read && n.kind === 'past')
+          .map((n) => n.id);
+        setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+        if (isFirebaseConfigured() && authUser?.uid && unreadPastIds.length > 0) {
+          void markAllNotificationsReadInFirebase(
+            authUser.uid,
+            unreadPastIds
+          ).catch(() => undefined);
+        }
+      },
+      addSentNotification,
+      deleteNotification: (id) => {
+        setNotifications((prev) => prev.filter((n) => n.id !== id));
+        if (isFirebaseConfigured() && authUser?.uid && !id.startsWith('upcoming-')) {
+          void deleteNotificationFromFirebase(authUser.uid, id).catch(() => undefined);
+        }
+      },
       reminderSettings,
       updateReminderSettings: (next) => {
         setReminderSettings(next);
@@ -414,8 +447,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       pendingDraft,
       setPendingDraft,
       toastMessage,
-      showToast: (message) => setToastMessage(message),
-      clearToast: () => setToastMessage(null),
+      showToast,
+      clearToast,
     }),
     [
       theme,
@@ -434,6 +467,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       selectedWalletId,
       pendingDraft,
       toastMessage,
+      addSentNotification,
+      showToast,
+      clearToast,
     ]
   );
 

@@ -28,8 +28,9 @@ import { IOS_SPRING, triggerHaptic } from '../lib/haptics';
 import { signOutUser } from '../services/authService';
 
 function getDisplayInfo(name?: string | null, email?: string | null) {
-  const fullName = name?.trim() || 'Chinedu Okafor';
-  const displayEmail = email?.trim() || 'chinedu.okafor@example.com';
+  const displayEmail = email?.trim() || '';
+  const emailPrefix = displayEmail.split('@')[0]?.trim();
+  const fullName = name?.trim() || emailPrefix || 'ID Alerts User';
   const parts = fullName.split(/\s+/);
   const initials =
     parts.length >= 2
@@ -224,17 +225,19 @@ export function ProfilePage() {
               >
                 {fullName}
               </p>
-              <p
-                className="text-caption"
-                style={{
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                  marginTop: 2,
-                }}
-              >
-                {displayEmail}
-              </p>
+              {displayEmail && (
+                <p
+                  className="text-caption"
+                  style={{
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    marginTop: 2,
+                  }}
+                >
+                  {displayEmail}
+                </p>
+              )}
               <p className="text-caption tabular-nums" style={{ marginTop: 2 }}>
                 {documents.length} saved {documents.length === 1 ? 'ID' : 'IDs'}
               </p>

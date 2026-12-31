@@ -218,8 +218,8 @@ export function EditIdDetailsPage() {
       id: docId,
       type: initialType,
       label: initialLabel,
-      holderName: fullName.trim() || 'Chinedu Okafor',
-      issuer: issuer.trim() || 'Issued in Nigeria',
+      holderName: fullName.trim() || authUser?.displayName?.trim() || 'Not provided',
+      issuer: issuer.trim() || 'Not specified',
       idNumber: idNumber.trim() || 'Not provided',
       dateOfBirth: dateOfBirth || undefined,
       issuedDate: issuedDate || toIsoDate(new Date()),
@@ -457,6 +457,7 @@ export function EditIdDetailsPage() {
               <input
                 id="full-name"
                 type="text"
+                maxLength={120}
                 placeholder="Chinedu Okafor"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
@@ -493,6 +494,7 @@ export function EditIdDetailsPage() {
               <input
                 id="id-number"
                 type="text"
+                maxLength={80}
                 placeholder="A09482716"
                 value={idNumber}
                 onChange={(e) => setIdNumber(e.target.value)}
@@ -565,6 +567,7 @@ export function EditIdDetailsPage() {
               <input
                 id="issuer"
                 type="text"
+                maxLength={120}
                 placeholder="Authority or country"
                 value={issuer}
                 onChange={(e) => setIssuer(e.target.value)}
@@ -595,6 +598,7 @@ export function EditIdDetailsPage() {
               <textarea
                 id="notes"
                 rows={3}
+                maxLength={1000}
                 placeholder="Optional note, for example renewal office"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}

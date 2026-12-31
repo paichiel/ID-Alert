@@ -1,4 +1,5 @@
 import { FormEvent, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -50,8 +51,10 @@ export function LoginPage() {
   const { setAuthUser } = useAppStore();
   const navigate = useNavigate();
 
+  const isNativeApp = Capacitor.isNativePlatform();
+
   const [mode, setMode] = useState<AuthMode>('login');
-  const [showPasswordSection, setShowPasswordSection] = useState(false);
+  const [showPasswordSection, setShowPasswordSection] = useState(isNativeApp);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -260,9 +263,18 @@ export function LoginPage() {
                 type="email"
                 inputMode="email"
                 autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 placeholder="chinedu@example.com"
                 value={email}
                 error={fieldErrors.email}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !showPasswordSection) {
+                    e.preventDefault();
+                    handleRevealPassword();
+                  }
+                }}
                 onChange={(e) => {
                   setEmail(e.target.value);
                   if (fieldErrors.email) {
@@ -272,76 +284,80 @@ export function LoginPage() {
                 }}
               />
 
-              {/* Primary recommended option: Continue with Google */}
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 'var(--space-8)',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '0 4px',
-                  }}
-                >
-                  <span className="text-caption">Fastest way to sign in</span>
-                  <span
+              {/* Web browser: Google Sign-In first (Recommended) */}
+              {!isNativeApp && (
+                <>
+                  <div
                     style={{
-                      fontSize: 'var(--text-caption)',
-                      fontWeight: 'var(--weight-strong)',
-                      color: 'var(--color-blue)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 'var(--space-8)',
                     }}
                   >
-                    Recommended
-                  </span>
-                </div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '0 4px',
+                      }}
+                    >
+                      <span className="text-caption">Fastest way to sign in</span>
+                      <span
+                        style={{
+                          fontSize: 'var(--text-caption)',
+                          fontWeight: 'var(--weight-strong)',
+                          color: 'var(--color-blue)',
+                        }}
+                      >
+                        Recommended
+                      </span>
+                    </div>
 
-                <Button
-                  onClick={handleGoogleSignIn}
-                  disabled={loading !== null}
-                  ariaLabel="Continue with Google (Recommended)"
-                >
-                  {loading === 'google' ? (
-                    <Loader2 size={18} strokeWidth={1.5} className="spinner" />
-                  ) : (
-                    <GoogleMark />
-                  )}
-                  <span>
-                    {loading === 'google'
-                      ? 'Signing in…'
-                      : 'Continue with Google'}
-                  </span>
-                </Button>
-              </div>
+                    <Button
+                      onClick={handleGoogleSignIn}
+                      disabled={loading !== null}
+                      ariaLabel="Continue with Google (Recommended)"
+                    >
+                      {loading === 'google' ? (
+                        <Loader2 size={18} strokeWidth={1.5} className="spinner" />
+                      ) : (
+                        <GoogleMark />
+                      )}
+                      <span>
+                        {loading === 'google'
+                          ? 'Signing in…'
+                          : 'Continue with Google'}
+                      </span>
+                    </Button>
+                  </div>
 
-              {/* Divider */}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 'var(--space-16)',
-                }}
-              >
-                <span
-                  style={{
-                    flex: 1,
-                    height: 1,
-                    backgroundColor: 'var(--color-divider)',
-                  }}
-                />
-                <span className="text-caption">or</span>
-                <span
-                  style={{
-                    flex: 1,
-                    height: 1,
-                    backgroundColor: 'var(--color-divider)',
-                  }}
-                />
-              </div>
+                  {/* Divider */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 'var(--space-16)',
+                    }}
+                  >
+                    <span
+                      style={{
+                        flex: 1,
+                        height: 1,
+                        backgroundColor: 'var(--color-divider)',
+                      }}
+                    />
+                    <span className="text-caption">or</span>
+                    <span
+                      style={{
+                        flex: 1,
+                        height: 1,
+                        backgroundColor: 'var(--color-divider)',
+                      }}
+                    />
+                  </div>
+                </>
+              )}
 
               {/* Smaller email & password option */}
               {!showPasswordSection ? (
@@ -437,7 +453,7 @@ export function LoginPage() {
 
                   <Button
                     type="submit"
-                    variant="secondary"
+                    variant={isNativeApp ? 'primary' : 'secondary'}
                     disabled={loading !== null}
                   >
                     {loading === 'email' && (
@@ -449,6 +465,15 @@ export function LoginPage() {
                     )}
                     <span>{loading === 'email' ? 'Logging in…' : 'Log in'}</span>
                   </Button>
+
+                  {isNativeApp && (
+                    <p
+                      className="text-caption"
+                      style={{ textAlign: 'center', lineHeight: 1.45 }}
+                    >
+                      Signed up with Google on the web? Enter your email and tap Forgot password? once to create a password for the Android app.
+                    </p>
+                  )}
                 </motion.form>
               )}
 
@@ -551,6 +576,9 @@ export function LoginPage() {
                 type="email"
                 inputMode="email"
                 autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 placeholder="chinedu@example.com"
                 value={email}
                 error={fieldErrors.email}

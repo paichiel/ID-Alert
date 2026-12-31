@@ -6,6 +6,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  updateDoc,
   where,
 } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -406,6 +407,51 @@ export async function fetchUserDataFromFirebase(uid: string): Promise<{
   );
 
   return { ids, reminders, notifications };
+}
+
+/**
+ * Marks a persisted notification as read in Firestore.
+ */
+export async function markNotificationReadInFirebase(
+  uid: string,
+  notificationId: string
+): Promise<void> {
+  const db = getFirebaseDb();
+  if (!db || notificationId.startsWith('upcoming-')) return;
+  await updateDoc(doc(db, 'users', uid, 'notifications', notificationId), {
+    read: true,
+  });
+}
+
+/**
+ * Marks all persisted unread notifications as read in Firestore.
+ */
+export async function markAllNotificationsReadInFirebase(
+  uid: string,
+  notificationIds: string[]
+): Promise<void> {
+  const db = getFirebaseDb();
+  if (!db) return;
+  const persistedIds = notificationIds.filter(
+    (nid) => !nid.startsWith('upcoming-')
+  );
+  await Promise.allSettled(
+    persistedIds.map((nid) =>
+      updateDoc(doc(db, 'users', uid, 'notifications', nid), { read: true })
+    )
+  );
+}
+
+/**
+ * Deletes a persisted notification from Firestore.
+ */
+export async function deleteNotificationFromFirebase(
+  uid: string,
+  notificationId: string
+): Promise<void> {
+  const db = getFirebaseDb();
+  if (!db || notificationId.startsWith('upcoming-')) return;
+  await deleteDoc(doc(db, 'users', uid, 'notifications', notificationId));
 }
 
 /**

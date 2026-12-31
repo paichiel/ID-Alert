@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Bell, Home, Moon, Plus, Sun, User, Wallet, WifiOff } from 'lucide-react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -49,13 +49,16 @@ export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
 
+  const documentsRef = useRef(documents);
+  documentsRef.current = documents;
+
   useEffect(() => {
     let cleanup: (() => void) | undefined;
     void subscribeToForegroundPush((_title, body) => {
       showToast(body);
       addSentNotification({
         id: `push-${Date.now()}`,
-        idDocumentId: documents[0]?.id ?? 'id-passport',
+        idDocumentId: documentsRef.current[0]?.id ?? 'id-passport',
         message: body,
         date: new Date().toISOString().slice(0, 10),
         kind: 'past',
@@ -68,7 +71,7 @@ export function AppShell() {
     return () => {
       cleanup?.();
     };
-  }, [addSentNotification, documents, showToast]);
+  }, [addSentNotification, showToast]);
 
   const activeTab: TabKey | null = TAB_ROUTE_MAP[location.pathname] ?? null;
   const isAuthPage =

@@ -29,18 +29,25 @@ const TYPE_ICONS: Record<IdType, typeof IdCardIcon> = {
   others: IdCardIcon,
 };
 
-function getDisplayNames(fullName: string | null | undefined): {
-  firstName: string;
+function getDisplayNames(
+  fullName: string | null | undefined,
+  email: string | null | undefined
+): {
+  greeting: string;
   initials: string;
 } {
-  const safeName = fullName?.trim() || 'Chinedu Okafor';
+  const emailPrefix = email?.split('@')[0]?.trim();
+  const safeName = fullName?.trim() || emailPrefix || '';
+  if (!safeName) {
+    return { greeting: 'Welcome', initials: 'ID' };
+  }
   const parts = safeName.split(/\s+/);
-  const firstName = parts[0] || 'Chinedu';
+  const firstName = parts[0];
   const initials =
     parts.length >= 2
       ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
       : firstName.slice(0, 2).toUpperCase();
-  return { firstName, initials };
+  return { greeting: `Welcome, ${firstName}`, initials };
 }
 
 function EmptyIdsIllustration() {
@@ -108,7 +115,10 @@ export function WelcomeHomePage() {
     setScrollTop(e.currentTarget.scrollTop);
   };
 
-  const { firstName, initials } = getDisplayNames(authUser?.displayName);
+  const { greeting, initials } = getDisplayNames(
+    authUser?.displayName,
+    authUser?.email
+  );
 
   const stats = useMemo(() => {
     let expiringSoon = 0;
@@ -167,7 +177,7 @@ export function WelcomeHomePage() {
               whiteSpace: 'nowrap',
             }}
           >
-            Welcome, {firstName}
+            {greeting}
           </span>
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             {collapsed && (
@@ -195,7 +205,7 @@ export function WelcomeHomePage() {
                 {authUser?.photoURL ? (
                   <img
                     src={authUser.photoURL}
-                    alt={firstName}
+                    alt={greeting}
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   />
                 ) : (
@@ -226,7 +236,7 @@ export function WelcomeHomePage() {
           }}
         >
           <h1 className="text-title" style={{ minWidth: 0 }}>
-            Welcome, {firstName}
+            {greeting}
           </h1>
 
           <motion.button
@@ -257,7 +267,7 @@ export function WelcomeHomePage() {
             {authUser?.photoURL ? (
               <img
                 src={authUser.photoURL}
-                alt={firstName}
+                alt={greeting}
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               />
             ) : (

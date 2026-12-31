@@ -503,6 +503,7 @@ export function AddIdScanPage() {
                 >
                   <TextField
                     label="ID name"
+                    maxLength={80}
                     placeholder="For example, Library Card"
                     value={customName}
                     error={customNameError}
