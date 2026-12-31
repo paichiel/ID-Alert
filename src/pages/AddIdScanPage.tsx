@@ -10,6 +10,7 @@ import {
   HeartPulse,
   IdCard as IdCardIcon,
   Image as ImageIcon,
+  Landmark,
   Plane,
   ShieldCheck,
   Vote,
@@ -63,6 +64,13 @@ const ID_TYPE_OPTIONS: IdTypeOption[] = [
     label: 'Voter’s Card',
     cardType: 'voters-card',
     icon: Vote,
+  },
+  {
+    id: 'tax-id',
+    label: 'Tax ID (TIN)',
+    subtitle: 'Nigeria Revenue Service',
+    cardType: 'others',
+    icon: Landmark,
   },
   {
     id: 'residence-permit',

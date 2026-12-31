@@ -404,6 +404,13 @@ export function WelcomeHomePage() {
                   const Icon = TYPE_ICONS[doc.type];
                   const meta = ID_TYPE_META[doc.type];
                   const badge = getExpiryBadge(doc.expiryDate);
+                  const isUrgent = badge.status === 'expired';
+                  const hasRenewalProgress =
+                    doc.renewalStatus && doc.renewalStatus !== 'none';
+                  const targetUrl =
+                    isUrgent && !hasRenewalProgress
+                      ? `${ROUTES.idDetail(doc.id)}?action=renew`
+                      : ROUTES.idDetail(doc.id);
 
                   return (
                     <motion.button
@@ -413,7 +420,7 @@ export function WelcomeHomePage() {
                       transition={IOS_SPRING}
                       onClick={() => {
                         triggerHaptic(6);
-                        navigate(ROUTES.idDetail(doc.id));
+                        navigate(targetUrl);
                       }}
                       style={{
                         display: 'flex',
@@ -469,21 +476,54 @@ export function WelcomeHomePage() {
                         </div>
                       </div>
 
-                      <span
-                        className="tabular-nums"
+                      <div
                         style={{
-                          padding: '6px 10px',
-                          borderRadius: 'var(--radius-pill)',
-                          backgroundColor: badge.bgColor,
-                          color: badge.textColor,
-                          fontSize: 'var(--text-caption)',
-                          fontWeight: 'var(--weight-strong)',
-                          whiteSpace: 'nowrap',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'flex-end',
+                          gap: 4,
                           flexShrink: 0,
                         }}
                       >
-                        {badge.label}
-                      </span>
+                        <span
+                          className="tabular-nums"
+                          style={{
+                            padding: '6px 10px',
+                            borderRadius: 'var(--radius-pill)',
+                            backgroundColor: badge.bgColor,
+                            color: badge.textColor,
+                            fontSize: 'var(--text-caption)',
+                            fontWeight: 'var(--weight-strong)',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {badge.label}
+                        </span>
+                        {isUrgent && !hasRenewalProgress && (
+                          <span
+                            style={{
+                              fontSize: 'var(--text-caption)',
+                              fontWeight: 'var(--weight-strong)',
+                              color: 'var(--color-blue)',
+                              paddingRight: 2,
+                            }}
+                          >
+                            Renew now
+                          </span>
+                        )}
+                        {hasRenewalProgress && (
+                          <span
+                            style={{
+                              fontSize: 'var(--text-caption)',
+                              fontWeight: 'var(--weight-strong)',
+                              color: 'var(--color-blue)',
+                              paddingRight: 2,
+                            }}
+                          >
+                            In progress
+                          </span>
+                        )}
+                      </div>
                     </motion.button>
                   );
                 })}

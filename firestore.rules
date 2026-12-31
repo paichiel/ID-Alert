@@ -187,6 +187,19 @@ service cloud.firestore {
              (url.matches("^https://.*") || url.matches("^http://.*"));
     }
 
+    // Validate HTTPS-only URL format and max length (for custom renewal links)
+    function isValidHttpsUrl(url) {
+      return url is string &&
+             url.size() <= 2048 &&
+             url.matches("^https://.*");
+    }
+
+    function isValidNullableHttpsUrl(data, field) {
+      return !(field in data) ||
+             data[field] == null ||
+             isValidHttpsUrl(data[field]);
+    }
+
     // Validate an optional nullable URL field
     function isValidNullableUrl(data, field) {
       return !(field in data) ||
@@ -280,7 +293,9 @@ service cloud.firestore {
                'ownerId', 'id', 'type', 'label', 'holderName', 'issuer',
                'idNumber', 'dateOfBirth', 'issuedDate', 'expiryDate',
                'reminderDate', 'reminderEnabled', 'reminders',
-               'reminderChannel', 'frontImage', 'backImage', 'notes', 'updatedAt'
+               'reminderChannel', 'frontImage', 'backImage', 'notes',
+               'renewalUrl', 'renewalRegion', 'renewalStatus',
+               'renewalReference', 'renewalStartedAt', 'updatedAt'
              ]) &&
              hasRequiredFields([
                'ownerId', 'id', 'type', 'label', 'holderName', 'issuer',
@@ -305,6 +320,11 @@ service cloud.firestore {
              isValidNullableUrl(data, 'frontImage') &&
              isValidNullableUrl(data, 'backImage') &&
              isValidNullableString(data, 'notes', 0, 1000) &&
+             isValidNullableHttpsUrl(data, 'renewalUrl') &&
+             (!('renewalRegion' in data) || data.renewalRegion == null || data.renewalRegion in ['domestic', 'diaspora']) &&
+             (!('renewalStatus' in data) || data.renewalStatus in ['none', 'in_progress', 'submitted', 'ready_for_pickup']) &&
+             isValidNullableString(data, 'renewalReference', 0, 80) &&
+             isValidNullableIsoDate(data, 'renewalStartedAt') &&
              data.updatedAt is timestamp;
     }
 

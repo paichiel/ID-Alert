@@ -1,18 +1,20 @@
-import { useMemo, useRef, useState, UIEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, UIEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ChevronLeft,
+  ExternalLink,
   Eye,
   EyeOff,
   Pencil,
   RefreshCw,
   Share,
+  ShieldCheck,
   Trash2,
   X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAppStore } from '../app/IdStoreContext';
 import { ROUTES } from '../app/routePaths';
 import {
@@ -22,10 +24,12 @@ import {
   GroupedList,
   GroupedRow,
   IdCard,
+  RenewalHandoffSheet,
   TimeOfDay,
   WheelDatePicker,
   formatTimeOfDay,
 } from '../components';
+import { getRenewalPortal, resolvePortalEndpoint } from '../data/renewalPortals';
 import {
   addDaysIso,
   daysUntil,
@@ -48,8 +52,18 @@ import {
   DEFAULT_REMINDERS,
   ID_TYPE_META,
   IdDocument,
+  RENEWAL_STATUS_LABELS,
   ReminderOffsets,
+  RenewalProgress,
+  RenewalRegion,
 } from '../types/idDocument';
+
+const RENEWAL_PROGRESS_OPTIONS: RenewalProgress[] = [
+  'none',
+  'in_progress',
+  'submitted',
+  'ready_for_pickup',
+];
 
 const REMINDER_LABELS: {
   key: keyof ReminderOffsets;
@@ -104,9 +118,11 @@ function getCountdownText(isoDate: string): string {
 
 export function IdDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const {
     authUser,
+    isOnline,
     documents,
     reminderSettings,
     saveDocument,
@@ -139,7 +155,29 @@ export function IdDetailPage() {
   const [renewError, setRenewError] = useState('');
   const [renewing, setRenewing] = useState(false);
 
+  const [portalSheetOpen, setPortalSheetOpen] = useState(false);
+  const [statusSheetOpen, setStatusSheetOpen] = useState(false);
+  const [draftStatus, setDraftStatus] = useState<RenewalProgress>('none');
+  const [draftReference, setDraftReference] = useState('');
+  const [savingStatus, setSavingStatus] = useState(false);
+  const [revealRef, setRevealRef] = useState(false);
+
   const carouselRef = useRef<HTMLDivElement | null>(null);
+
+  const renewalPortal = useMemo(
+    () => (doc ? getRenewalPortal(doc) : null),
+    [doc]
+  );
+
+  // Deep link: /ids/:id?action=renew opens the Official Portal Handoff Sheet immediately
+  useEffect(() => {
+    if (doc && searchParams.get('action') === 'renew') {
+      setPortalSheetOpen(true);
+      const next = new URLSearchParams(searchParams);
+      next.delete('action');
+      setSearchParams(next, { replace: true });
+    }
+  }, [doc, searchParams, setSearchParams]);
 
   const handleScroll = (e: UIEvent<HTMLDivElement>) => {
     setScrollTop(e.currentTarget.scrollTop);
@@ -222,6 +260,9 @@ export function IdDetailPage() {
       reminderEnabled: true,
       reminders: resetReminders,
       reminderDate: addDaysIso(parseIsoDate(newExpiryDate), -30),
+      renewalStatus: 'none',
+      renewalReference: null,
+      renewalStartedAt: null,
     };
 
     const scheduled = buildScheduledReminders(updatedDoc, resetReminders, channel, {
@@ -249,6 +290,78 @@ export function IdDetailPage() {
       setRenewError(mapSaveError(err));
     } finally {
       setRenewing(false);
+    }
+  };
+
+  const persistRenewalPatch = async (
+    patch: Partial<IdDocument>,
+    toastMsg?: string
+  ) => {
+    if (!doc) return;
+    const updatedDoc: IdDocument = { ...doc, ...patch };
+    const channel = updatedDoc.reminderChannel ?? 'both';
+    const offsets = updatedDoc.reminders ?? DEFAULT_REMINDERS;
+    const scheduled = buildScheduledReminders(updatedDoc, offsets, channel, {
+      timeOfDay: reminderSettings.timeOfDay,
+      recipientEmail: authUser?.email ?? null,
+    });
+    if (isFirebaseConfigured() && authUser?.uid) {
+      await saveIdToFirebase(authUser.uid, updatedDoc, scheduled);
+    }
+    saveDocument(updatedDoc, scheduled);
+    if (toastMsg) showToast(toastMsg);
+  };
+
+  const handleMarkRenewalStarted = async (region: RenewalRegion) => {
+    try {
+      await persistRenewalPatch(
+        {
+          renewalRegion: region,
+          renewalStatus: 'in_progress',
+          renewalStartedAt: doc?.renewalStartedAt || toIsoDate(new Date()),
+        },
+        'Renewal marked in progress'
+      );
+      setPortalSheetOpen(false);
+    } catch (err) {
+      showToast(mapSaveError(err));
+    }
+  };
+
+  const handleRegionChange = (region: RenewalRegion) => {
+    void persistRenewalPatch({ renewalRegion: region }).catch(() => undefined);
+  };
+
+  const openStatusSheet = () => {
+    if (!doc) return;
+    triggerHaptic(6);
+    setDraftStatus(doc.renewalStatus ?? 'none');
+    setDraftReference(doc.renewalReference ?? '');
+    setStatusSheetOpen(true);
+  };
+
+  const handleSaveRenewalStatus = async () => {
+    if (!doc) return;
+    triggerHaptic(8);
+    setSavingStatus(true);
+    try {
+      await persistRenewalPatch(
+        {
+          renewalStatus: draftStatus,
+          renewalReference:
+            draftStatus === 'none' ? null : draftReference.trim() || null,
+          renewalStartedAt:
+            draftStatus === 'none'
+              ? null
+              : doc.renewalStartedAt || toIsoDate(new Date()),
+        },
+        'Renewal status updated'
+      );
+      setStatusSheetOpen(false);
+    } catch (err) {
+      showToast(mapSaveError(err));
+    } finally {
+      setSavingStatus(false);
     }
   };
 
@@ -296,6 +409,13 @@ export function IdDetailPage() {
   const meta = ID_TYPE_META[doc.type];
   const nextReminderText = getNextReminderText(doc, reminderSettings.timeOfDay);
   const currentYear = new Date().getFullYear();
+  const renewalStatus: RenewalProgress = doc.renewalStatus ?? 'none';
+  const hasRenewalProgress = renewalStatus !== 'none';
+  const portalEndpoint = renewalPortal
+    ? resolvePortalEndpoint(renewalPortal, doc.renewalRegion ?? 'domestic')
+    : null;
+  const needsUrgentRenewal =
+    badge.status === 'expired' || badge.status === 'expiring-soon';
 
   return (
     <>
@@ -384,9 +504,94 @@ export function IdDetailPage() {
             </p>
 
             <p className="text-caption" style={{ color: 'var(--color-text-secondary)' }}>
-              {nextReminderText}
+              {hasRenewalProgress
+                ? `Renewal ${RENEWAL_STATUS_LABELS[renewalStatus].toLowerCase()}${doc.renewalStartedAt ? ` · started ${formatShortDate(doc.renewalStartedAt)}` : ''}.`
+                : nextReminderText}
             </p>
+
+            {needsUrgentRenewal && !hasRenewalProgress && (
+              <div style={{ paddingTop: 'var(--space-8)' }}>
+                <Button
+                  onClick={() => {
+                    triggerHaptic(8);
+                    setPortalSheetOpen(true);
+                  }}
+                >
+                  <span>
+                    {renewalPortal
+                      ? badge.status === 'expired'
+                        ? 'Renew on official portal'
+                        : 'Renew online'
+                      : 'Start renewal'}
+                  </span>
+                  {renewalPortal && <ExternalLink size={17} strokeWidth={1.5} />}
+                </Button>
+              </div>
+            )}
           </section>
+
+          {/* Renewal tracking card when in progress */}
+          {hasRenewalProgress && (
+            <GroupedList header="Renewal tracking">
+              <GroupedRow
+                title="Status"
+                value={
+                  <span style={{ color: 'var(--color-blue)', fontWeight: 'var(--weight-strong)' }}>
+                    {RENEWAL_STATUS_LABELS[renewalStatus]}
+                  </span>
+                }
+                showChevron
+                onClick={openStatusSheet}
+              />
+              {doc.renewalReference && (
+                <GroupedRow
+                  title="Reference"
+                  value={
+                    revealRef
+                      ? doc.renewalReference
+                      : maskIdNumber(doc.renewalReference)
+                  }
+                  trailing={
+                    <button
+                      type="button"
+                      aria-label={revealRef ? 'Hide reference' : 'Show reference'}
+                      onClick={() => {
+                        triggerHaptic(6);
+                        setRevealRef((prev) => !prev);
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        padding: 4,
+                        color: 'var(--color-blue)',
+                      }}
+                    >
+                      {revealRef ? (
+                        <EyeOff size={18} strokeWidth={1.5} />
+                      ) : (
+                        <Eye size={18} strokeWidth={1.5} />
+                      )}
+                    </button>
+                  }
+                />
+              )}
+              {renewalPortal && portalEndpoint && (
+                <GroupedRow
+                  title="Official portal"
+                  subtitle={portalEndpoint.host}
+                  leading={
+                    <ShieldCheck size={18} strokeWidth={1.5} color="var(--color-blue)" />
+                  }
+                  showChevron
+                  isLast
+                  onClick={() => {
+                    triggerHaptic(6);
+                    setPortalSheetOpen(true);
+                  }}
+                />
+              )}
+            </GroupedList>
+          )}
 
           {/* Swipeable Front & Back scans */}
           <section
@@ -697,17 +902,140 @@ export function IdDetailPage() {
             <GroupedRow
               title="Notes"
               subtitle={doc.notes || 'No notes added.'}
-              isLast
+              isLast={!(!hasRenewalProgress && renewalPortal)}
             />
+            {!hasRenewalProgress && renewalPortal && portalEndpoint && (
+              <GroupedRow
+                title="Renewal portal"
+                subtitle={portalEndpoint.host}
+                leading={
+                  <ShieldCheck size={18} strokeWidth={1.5} color="var(--color-blue)" />
+                }
+                showChevron
+                isLast
+                onClick={() => {
+                  triggerHaptic(6);
+                  setPortalSheetOpen(true);
+                }}
+              />
+            )}
           </GroupedList>
 
           {/* Renewed button */}
-          <Button onClick={openRenewSheet}>
+          <Button
+            variant={needsUrgentRenewal && !hasRenewalProgress ? 'secondary' : 'primary'}
+            onClick={openRenewSheet}
+          >
             <RefreshCw size={18} strokeWidth={1.5} />
-            <span>Renewed</span>
+            <span>{hasRenewalProgress ? 'Mark as renewed' : 'Renewed'}</span>
           </Button>
         </div>
       </div>
+
+      {/* Official Renewal Portal Handoff Sheet */}
+      <RenewalHandoffSheet
+        open={portalSheetOpen}
+        onClose={() => setPortalSheetOpen(false)}
+        document={doc}
+        portal={renewalPortal}
+        isOnline={isOnline}
+        onRegionChange={handleRegionChange}
+        onMarkStarted={(region) => {
+          void handleMarkRenewalStarted(region);
+        }}
+        onEditLink={() => {
+          setPortalSheetOpen(false);
+          navigate(ROUTES.editId(doc.id));
+        }}
+      />
+
+      {/* Renewal Status Tracker Sheet */}
+      <BottomSheet
+        open={statusSheetOpen}
+        onClose={() => {
+          if (!savingStatus) setStatusSheetOpen(false);
+        }}
+        title="Update renewal status"
+        subtitle="Track where your renewal stands until the new ID arrives."
+      >
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 'var(--space-16)',
+          }}
+        >
+          <GroupedList>
+            {RENEWAL_PROGRESS_OPTIONS.map((opt, idx) => {
+              const selected = draftStatus === opt;
+              return (
+                <GroupedRow
+                  key={opt}
+                  title={RENEWAL_STATUS_LABELS[opt]}
+                  isLast={idx === RENEWAL_PROGRESS_OPTIONS.length - 1}
+                  trailing={
+                    selected ? (
+                      <span
+                        style={{
+                          width: 10,
+                          height: 10,
+                          borderRadius: '50%',
+                          backgroundColor: 'var(--color-blue)',
+                        }}
+                      />
+                    ) : undefined
+                  }
+                  onClick={() => {
+                    triggerHaptic(6);
+                    setDraftStatus(opt);
+                  }}
+                />
+              );
+            })}
+          </GroupedList>
+
+          {draftStatus !== 'none' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-8)' }}>
+              <label
+                htmlFor="renewal-reference"
+                className="text-caption"
+                style={{ paddingLeft: 4 }}
+              >
+                Application or tracking reference (optional)
+              </label>
+              <input
+                id="renewal-reference"
+                type="text"
+                maxLength={80}
+                placeholder="For example, NIS-2026-4812"
+                value={draftReference}
+                onChange={(e) => setDraftReference(e.target.value)}
+                style={{
+                  height: 50,
+                  padding: '0 var(--space-16)',
+                  borderRadius: 14,
+                  border: '1px solid var(--color-divider)',
+                  backgroundColor: 'var(--color-bg-secondary)',
+                  color: 'var(--color-text)',
+                  fontSize: 'var(--text-body)',
+                  outline: 'none',
+                }}
+              />
+            </div>
+          )}
+
+          <div style={{ paddingTop: 'var(--space-8)' }}>
+            <Button
+              onClick={() => {
+                void handleSaveRenewalStatus();
+              }}
+              disabled={savingStatus}
+            >
+              {savingStatus ? 'Saving…' : 'Save status'}
+            </Button>
+          </div>
+        </div>
+      </BottomSheet>
 
       {/* Renewed bottom sheet */}
       <BottomSheet

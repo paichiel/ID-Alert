@@ -40,6 +40,16 @@ function formatReadableDate(isoDate) {
   });
 }
 
+function getOfficialPortalHost(idLabel) {
+  const lower = (idLabel || '').toLowerCase();
+  if (lower.includes('passport')) return 'passport.immigration.gov.ng';
+  if (lower.includes('licence') || lower.includes('license')) return 'nigeriadriverslicence.frsc.gov.ng';
+  if (lower.includes('national') || lower.includes('nin')) return 'selfservicemodification.nimc.gov.ng';
+  if (lower.includes('voter')) return 'cvr.inecnigeria.org';
+  if (lower.includes('tax') || /\btin\b/.test(lower)) return 'taxid.nrs.gov.ng';
+  return null;
+}
+
 function getRenewTip(idLabel) {
   const lower = (idLabel || '').toLowerCase();
   if (lower.includes('passport')) {
@@ -106,7 +116,7 @@ function buildEmailHtml({ subject, idLabel, expiryReadable, tip, appLink }) {
             ${safeTip}
           </p>
           <a href="${safeLink}" style="display:inline-block;padding:14px 28px;background-color:#1F5FE0;color:#FFFFFF;text-decoration:none;border-radius:9999px;font-size:16px;font-weight:600;">
-            Open ID Alerts
+            Renew on official portal
           </a>
         </td>
       </tr>
@@ -265,11 +275,27 @@ async function runDailyReminders() {
     const userData = userSnap.data() || {};
     const recipientEmail = reminder.recipientEmail || userData.email || null;
 
+    const idDocSnap = await db
+      .collection('users')
+      .doc(uid)
+      .collection('ids')
+      .doc(reminder.idDocumentId)
+      .get();
+    const idDocData = idDocSnap.data() || {};
+    const renewalStatus = idDocData.renewalStatus || 'none';
+
     const subject =
       reminder.subject || buildSubject(reminder.idLabel, reminder.daysBefore);
     const expiryReadable = formatReadableDate(reminder.expiryDate);
-    const tip = getRenewTip(reminder.idLabel);
-    const appLink = `${APP_URL}/ids/${reminder.idDocumentId}`;
+    const portalHost = getOfficialPortalHost(reminder.idLabel);
+    let tip;
+    if (renewalStatus === 'submitted' || renewalStatus === 'ready_for_pickup') {
+      tip = `Your renewal is currently marked as ${renewalStatus.replace(/_/g, ' ')}. Once your new ${reminder.idLabel} arrives, open ID Alerts and tap Mark as renewed to update your dates.`;
+    } else {
+      const baseTip = getRenewTip(reminder.idLabel);
+      tip = portalHost ? `${baseTip} Official portal: ${portalHost}` : baseTip;
+    }
+    const appLink = `${APP_URL}/ids/${reminder.idDocumentId}?action=renew`;
 
     const wantsEmail =
       reminder.channel === 'email' || reminder.channel === 'both';

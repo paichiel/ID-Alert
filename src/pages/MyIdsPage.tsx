@@ -23,7 +23,13 @@ import { formatShortDate, getExpiryBadge, maskIdNumber } from '../lib/dates';
 import { isFirebaseConfigured } from '../lib/firebase';
 import { IOS_SPRING, triggerHaptic } from '../lib/haptics';
 import { deleteIdFromFirebase } from '../services/idService';
-import { ExpiryStatus, ID_TYPE_META, IdDocument, IdType } from '../types/idDocument';
+import {
+  ExpiryStatus,
+  ID_TYPE_META,
+  IdDocument,
+  IdType,
+  RENEWAL_STATUS_LABELS,
+} from '../types/idDocument';
 
 type FilterKey = 'all' | ExpiryStatus;
 
@@ -70,6 +76,9 @@ function SwipeableIdCard({
   const badge = getExpiryBadge(doc.expiryDate);
 
   const badgeLabel = badge.status === 'valid' ? 'Valid' : badge.label;
+  const hasRenewalProgress = Boolean(
+    doc.renewalStatus && doc.renewalStatus !== 'none'
+  );
 
   const handleDragEnd = (
     _event: MouseEvent | TouchEvent | PointerEvent,
@@ -254,21 +263,53 @@ function SwipeableIdCard({
               </div>
             </div>
 
-            <span
-              className="tabular-nums"
+            <div
               style={{
-                padding: '5px 10px',
-                borderRadius: 'var(--radius-pill)',
-                backgroundColor: badge.bgColor,
-                color: badge.textColor,
-                fontSize: 'var(--text-caption)',
-                fontWeight: 'var(--weight-strong)',
-                whiteSpace: 'nowrap',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-end',
+                gap: 4,
                 flexShrink: 0,
               }}
             >
-              {badgeLabel}
-            </span>
+              <span
+                className="tabular-nums"
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: 'var(--radius-pill)',
+                  backgroundColor: badge.bgColor,
+                  color: badge.textColor,
+                  fontSize: 'var(--text-caption)',
+                  fontWeight: 'var(--weight-strong)',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {badgeLabel}
+              </span>
+              {hasRenewalProgress ? (
+                <span
+                  style={{
+                    fontSize: 'var(--text-caption)',
+                    fontWeight: 'var(--weight-strong)',
+                    color: 'var(--color-blue)',
+                    paddingRight: 2,
+                  }}
+                >
+                  {RENEWAL_STATUS_LABELS[doc.renewalStatus!]}
+                </span>
+              ) : badge.status === 'expired' ? (
+                <span
+                  style={{
+                    fontSize: 'var(--text-caption)',
+                    fontWeight: 'var(--weight-strong)',
+                    color: 'var(--color-blue)',
+                    paddingRight: 2,
+                  }}
+                >
+                  Renew now
+                </span>
+              ) : null}
+            </div>
           </div>
 
           {/* Bottom row: masked ID number with tap-to-reveal & expiry date */}
@@ -673,7 +714,17 @@ export function MyIdsPage() {
                         }))
                       }
                       onOpenChange={(open) => setSwipedId(open ? doc.id : null)}
-                      onOpenDetail={() => navigate(ROUTES.idDetail(doc.id))}
+                      onOpenDetail={() => {
+                        const isUrgent =
+                          getExpiryBadge(doc.expiryDate).status === 'expired';
+                        const hasProgress =
+                          doc.renewalStatus && doc.renewalStatus !== 'none';
+                        navigate(
+                          isUrgent && !hasProgress
+                            ? `${ROUTES.idDetail(doc.id)}?action=renew`
+                            : ROUTES.idDetail(doc.id)
+                        );
+                      }}
                       onEdit={() => navigate(ROUTES.editId(doc.id))}
                       onDelete={() => setDeleteTarget(doc)}
                     />

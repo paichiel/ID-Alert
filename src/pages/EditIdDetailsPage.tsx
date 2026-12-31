@@ -13,6 +13,7 @@ import {
   Switch,
   WheelDatePicker,
 } from '../components';
+import { getRenewalPortal, parseSafeHttpsUrl } from '../data/renewalPortals';
 import {
   addDaysIso,
   formatShortDate,
@@ -101,6 +102,7 @@ export function EditIdDetailsPage() {
   const [issuedDate, setIssuedDate] = useState(existingDoc?.issuedDate ?? '');
   const [expiryDate, setExpiryDate] = useState(existingDoc?.expiryDate ?? '');
   const [issuer, setIssuer] = useState(existingDoc?.issuer ?? '');
+  const [renewalUrl, setRenewalUrl] = useState(existingDoc?.renewalUrl ?? '');
   const [notes, setNotes] = useState(existingDoc?.notes ?? '');
 
   const [reminders, setReminders] = useState<ReminderOffsets>(
@@ -122,7 +124,25 @@ export function EditIdDetailsPage() {
   const [errors, setErrors] = useState<{
     expiryDate?: string;
     issuedDate?: string;
+    renewalUrl?: string;
   }>({});
+
+  const builtInPortal = useMemo(() => {
+    const probe: IdDocument = {
+      id: 'probe',
+      type: initialType,
+      label: initialLabel,
+      holderName: '',
+      issuer: '',
+      idNumber: '',
+      issuedDate: '',
+      expiryDate: '',
+      reminderDate: '',
+      reminderEnabled: false,
+    };
+    const found = getRenewalPortal(probe);
+    return found && !found.isCustom ? found : null;
+  }, [initialType, initialLabel]);
 
   const currentYear = new Date().getFullYear();
 
@@ -192,6 +212,10 @@ export function EditIdDetailsPage() {
       }
     }
 
+    if (renewalUrl.trim() && !parseSafeHttpsUrl(renewalUrl)) {
+      nextErrors.renewalUrl = 'Enter a valid link starting with https://';
+    }
+
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
@@ -231,6 +255,11 @@ export function EditIdDetailsPage() {
       frontImage,
       backImage,
       notes: notes.trim() || undefined,
+      renewalUrl: renewalUrl.trim() || existingDoc?.renewalUrl || null,
+      renewalRegion: existingDoc?.renewalRegion ?? null,
+      renewalStatus: existingDoc?.renewalStatus ?? 'none',
+      renewalReference: existingDoc?.renewalReference ?? null,
+      renewalStartedAt: existingDoc?.renewalStartedAt ?? null,
     };
 
     const scheduled = buildScheduledReminders(draftDoc, reminders, channel, {
@@ -586,6 +615,54 @@ export function EditIdDetailsPage() {
               />
             </div>
 
+            {/* Optional custom HTTPS renewal link for Other IDs without a built-in portal */}
+            {!builtInPortal && (
+              <div
+                style={{
+                  position: 'relative',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 'var(--space-16)',
+                  minHeight: 56,
+                  padding: '0 var(--space-16)',
+                }}
+              >
+                <label htmlFor="renewal-url" className="text-body" style={{ flexShrink: 0 }}>
+                  Renewal link
+                </label>
+                <input
+                  id="renewal-url"
+                  type="url"
+                  inputMode="url"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  maxLength={2048}
+                  placeholder="https://... (optional)"
+                  value={renewalUrl}
+                  onChange={(e) => {
+                    setRenewalUrl(e.target.value);
+                    if (errors.renewalUrl) {
+                      setErrors((prev) => ({ ...prev, renewalUrl: undefined }));
+                    }
+                  }}
+                  style={ROW_INPUT_STYLE}
+                />
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    left: 'var(--space-16)',
+                    right: 0,
+                    bottom: 0,
+                    height: 1,
+                    backgroundColor: 'var(--color-divider)',
+                  }}
+                />
+              </div>
+            )}
+
             {/* Notes box */}
             <div style={{ padding: 'var(--space-16)' }}>
               <label
@@ -618,8 +695,8 @@ export function EditIdDetailsPage() {
             </div>
           </GroupedList>
 
-          {/* Inline date validation errors */}
-          {(errors.expiryDate || errors.issuedDate) && (
+          {/* Inline validation errors */}
+          {(errors.expiryDate || errors.issuedDate || errors.renewalUrl) && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingLeft: 4 }}>
               {errors.issuedDate && (
                 <p
@@ -641,6 +718,17 @@ export function EditIdDetailsPage() {
                   }}
                 >
                   {errors.expiryDate}
+                </p>
+              )}
+              {errors.renewalUrl && (
+                <p
+                  role="alert"
+                  style={{
+                    fontSize: 'var(--text-caption)',
+                    color: 'var(--color-status-expired)',
+                  }}
+                >
+                  {errors.renewalUrl}
                 </p>
               )}
             </div>

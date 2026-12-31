@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../app/IdStoreContext';
 import { ROUTES } from '../app/routePaths';
 import { CollapsingHeader } from '../components';
-import { formatShortDate, parseIsoDate } from '../lib/dates';
+import { formatShortDate, getExpiryBadge, parseIsoDate } from '../lib/dates';
 import { IOS_SPRING, triggerHaptic } from '../lib/haptics';
 import { AppNotification } from '../types/notification';
 
@@ -238,6 +238,7 @@ function EmptyNotificationsIllustration() {
 
 export function NotificationsPage() {
   const {
+    documents,
     notifications,
     unreadCount,
     markNotificationRead,
@@ -270,7 +271,17 @@ export function NotificationsPage() {
 
   const handleOpenNotification = (item: AppNotification) => {
     markNotificationRead(item.id);
-    navigate(ROUTES.idDetail(item.idDocumentId));
+    const linkedDoc = documents.find((d) => d.id === item.idDocumentId);
+    const isUrgent = linkedDoc
+      ? getExpiryBadge(linkedDoc.expiryDate).status === 'expired'
+      : false;
+    const hasProgress =
+      linkedDoc?.renewalStatus && linkedDoc.renewalStatus !== 'none';
+    navigate(
+      isUrgent && !hasProgress
+        ? `${ROUTES.idDetail(item.idDocumentId)}?action=renew`
+        : ROUTES.idDetail(item.idDocumentId)
+    );
   };
 
   return (

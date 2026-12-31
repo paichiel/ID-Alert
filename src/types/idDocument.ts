@@ -9,6 +9,14 @@ export type ExpiryStatus = 'valid' | 'expiring-soon' | 'expired';
 
 export type ReminderChannel = 'phone' | 'email' | 'both';
 
+export type RenewalProgress =
+  | 'none'
+  | 'in_progress'
+  | 'submitted'
+  | 'ready_for_pickup';
+
+export type RenewalRegion = 'domestic' | 'diaspora';
+
 export interface ReminderOffsets {
   oneMonthBefore: boolean;
   twoWeeksBefore: boolean;
@@ -52,7 +60,19 @@ export interface IdDocument {
   frontImage?: string | null;
   backImage?: string | null;
   notes?: string;
+  renewalUrl?: string | null;
+  renewalRegion?: RenewalRegion | null;
+  renewalStatus?: RenewalProgress;
+  renewalReference?: string | null;
+  renewalStartedAt?: string | null;
 }
+
+export const RENEWAL_STATUS_LABELS: Record<RenewalProgress, string> = {
+  none: 'Not started',
+  in_progress: 'In progress',
+  submitted: 'Submitted',
+  ready_for_pickup: 'Ready for pickup',
+};
 
 export const DEFAULT_REMINDERS: ReminderOffsets = {
   oneMonthBefore: true,
