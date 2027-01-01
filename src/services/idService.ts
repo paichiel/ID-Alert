@@ -3,11 +3,14 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  limit,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { deleteObject, getDownloadURL, ref, uploadString } from 'firebase/storage';
@@ -383,8 +386,13 @@ export async function deleteIdFromFirebase(
   }
 }
 
+const MAX_IDS_FETCH = 100;
+const MAX_REMINDERS_FETCH = 400;
+const MAX_NOTIFICATIONS_FETCH = 100;
+
 /**
- * Loads the signed-in user's saved IDs, reminders, and notifications from Firestore.
+ * Loads the signed-in user's saved IDs, reminders, and recent notifications from Firestore.
+ * Queries are bounded to protect read quotas and keep initial load fast as history grows.
  */
 export async function fetchUserDataFromFirebase(uid: string): Promise<{
   ids: IdDocument[];
@@ -395,9 +403,20 @@ export async function fetchUserDataFromFirebase(uid: string): Promise<{
   if (!db) return { ids: [], reminders: [], notifications: [] };
 
   const [idsSnap, remindersSnap, notificationsSnap] = await Promise.all([
-    getDocs(collection(db, 'users', uid, 'ids')),
-    getDocs(collection(db, 'users', uid, 'reminders')),
-    getDocs(collection(db, 'users', uid, 'notifications')),
+    getDocs(query(collection(db, 'users', uid, 'ids'), limit(MAX_IDS_FETCH))),
+    getDocs(
+      query(
+        collection(db, 'users', uid, 'reminders'),
+        limit(MAX_REMINDERS_FETCH)
+      )
+    ),
+    getDocs(
+      query(
+        collection(db, 'users', uid, 'notifications'),
+        orderBy('date', 'desc'),
+        limit(MAX_NOTIFICATIONS_FETCH)
+      )
+    ),
   ]);
 
   const ids = idsSnap.docs.map((d) => d.data() as IdDocument);
@@ -424,7 +443,7 @@ export async function markNotificationReadInFirebase(
 }
 
 /**
- * Marks all persisted unread notifications as read in Firestore.
+ * Marks all persisted unread notifications as read in Firestore using atomic batches.
  */
 export async function markAllNotificationsReadInFirebase(
   uid: string,
@@ -435,11 +454,14 @@ export async function markAllNotificationsReadInFirebase(
   const persistedIds = notificationIds.filter(
     (nid) => !nid.startsWith('upcoming-')
   );
-  await Promise.allSettled(
-    persistedIds.map((nid) =>
-      updateDoc(doc(db, 'users', uid, 'notifications', nid), { read: true })
-    )
-  );
+  const CHUNK_SIZE = 400;
+  for (let i = 0; i < persistedIds.length; i += CHUNK_SIZE) {
+    const batch = writeBatch(db);
+    for (const nid of persistedIds.slice(i, i + CHUNK_SIZE)) {
+      batch.update(doc(db, 'users', uid, 'notifications', nid), { read: true });
+    }
+    await batch.commit();
+  }
 }
 
 /**
