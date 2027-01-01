@@ -15,6 +15,34 @@ interface AppLockOverlayProps {
 }
 
 const KEYPAD = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCKOUT_MS = 30_000;
+const LOCKOUT_STORAGE_KEY = 'id_alerts_pin_lockout_v1';
+
+function loadLockoutState(): { attempts: number; lockedUntil: number } {
+  try {
+    const raw = localStorage.getItem(LOCKOUT_STORAGE_KEY);
+    if (!raw) return { attempts: 0, lockedUntil: 0 };
+    const parsed = JSON.parse(raw) as { attempts?: number; lockedUntil?: number };
+    return {
+      attempts: Number(parsed.attempts) || 0,
+      lockedUntil: Number(parsed.lockedUntil) || 0,
+    };
+  } catch {
+    return { attempts: 0, lockedUntil: 0 };
+  }
+}
+
+function saveLockoutState(attempts: number, lockedUntil: number): void {
+  try {
+    localStorage.setItem(
+      LOCKOUT_STORAGE_KEY,
+      JSON.stringify({ attempts, lockedUntil })
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 /**
  * Full-screen iPhone-style App Lock overlay supporting 4-digit PIN
@@ -25,6 +53,34 @@ export function AppLockOverlay({ config, onUnlock }: AppLockOverlayProps) {
   const [error, setError] = useState('');
   const [shaking, setShaking] = useState(false);
   const [checkingBio, setCheckingBio] = useState(false);
+  const [failedAttempts, setFailedAttempts] = useState(
+    () => loadLockoutState().attempts
+  );
+  const [lockedUntil, setLockedUntil] = useState(
+    () => loadLockoutState().lockedUntil
+  );
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const lockoutRemainingSec = Math.max(
+    0,
+    Math.ceil((lockedUntil - nowMs) / 1000)
+  );
+  const isLockedOut = lockoutRemainingSec > 0;
+
+  useEffect(() => {
+    if (!isLockedOut) return;
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNowMs(current);
+      if (current >= lockedUntil) {
+        setFailedAttempts(0);
+        setLockedUntil(0);
+        saveLockoutState(0, 0);
+        setError('');
+      }
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [isLockedOut, lockedUntil]);
 
   const canUseBiometric = Boolean(
     config.biometricEnabled && config.credentialId
@@ -56,7 +112,7 @@ export function AppLockOverlay({ config, onUnlock }: AppLockOverlayProps) {
   }, []);
 
   const handleDigit = async (digit: string) => {
-    if (pin.length >= 4) return;
+    if (pin.length >= 4 || isLockedOut) return;
     triggerHaptic(6);
     setError('');
     const next = pin + digit;
@@ -66,11 +122,29 @@ export function AppLockOverlay({ config, onUnlock }: AppLockOverlayProps) {
       const valid = await verifyPin(next, config);
       if (valid) {
         triggerHaptic(10);
+        setFailedAttempts(0);
+        setLockedUntil(0);
+        saveLockoutState(0, 0);
         onUnlock();
       } else {
         triggerHaptic(24);
         setShaking(true);
-        setError('Wrong PIN. Try again.');
+        const nextAttempts = failedAttempts + 1;
+        if (nextAttempts >= MAX_FAILED_ATTEMPTS) {
+          const until = Date.now() + LOCKOUT_MS;
+          setFailedAttempts(nextAttempts);
+          setLockedUntil(until);
+          setNowMs(Date.now());
+          saveLockoutState(nextAttempts, until);
+          setError(`Too many tries. Wait ${LOCKOUT_MS / 1000} seconds.`);
+        } else {
+          const left = MAX_FAILED_ATTEMPTS - nextAttempts;
+          setFailedAttempts(nextAttempts);
+          saveLockoutState(nextAttempts, 0);
+          setError(
+            `Wrong PIN. ${left} ${left === 1 ? 'try' : 'tries'} left before pause.`
+          );
+        }
         window.setTimeout(() => {
           setShaking(false);
           setPin('');
@@ -167,7 +241,9 @@ export function AppLockOverlay({ config, onUnlock }: AppLockOverlayProps) {
             textAlign: 'center',
           }}
         >
-          {error}
+          {isLockedOut
+            ? `Too many tries. Wait ${lockoutRemainingSec}s to try again.`
+            : error}
         </p>
       </div>
 
@@ -184,7 +260,8 @@ export function AppLockOverlay({ config, onUnlock }: AppLockOverlayProps) {
           <motion.button
             key={digit}
             type="button"
-            whileTap={{ scale: 0.92 }}
+            disabled={isLockedOut}
+            whileTap={isLockedOut ? undefined : { scale: 0.92 }}
             transition={IOS_SPRING}
             onClick={() => void handleDigit(digit)}
             className="tabular-nums"
@@ -199,6 +276,7 @@ export function AppLockOverlay({ config, onUnlock }: AppLockOverlayProps) {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
+              opacity: isLockedOut ? 0.45 : 1,
             }}
           >
             {digit}
@@ -240,7 +318,8 @@ export function AppLockOverlay({ config, onUnlock }: AppLockOverlayProps) {
 
         <motion.button
           type="button"
-          whileTap={{ scale: 0.92 }}
+          disabled={isLockedOut}
+          whileTap={isLockedOut ? undefined : { scale: 0.92 }}
           transition={IOS_SPRING}
           onClick={() => void handleDigit('0')}
           className="tabular-nums"
@@ -255,6 +334,7 @@ export function AppLockOverlay({ config, onUnlock }: AppLockOverlayProps) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
+            opacity: isLockedOut ? 0.45 : 1,
           }}
         >
           0
