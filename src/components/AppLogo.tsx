@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
+import { triggerHaptic } from '../lib/haptics';
 
 interface AppLogoProps {
   /** Icon size in pixels */
@@ -29,27 +30,42 @@ const CLAPPER_PATH =
 export function AppLogo({
   size = 88,
   ringBell = false,
-  ringDelay = 0.25,
+  ringDelay = 0.2,
   showLabel = true,
   interactive = false,
 }: AppLogoProps) {
   const rawId = useId();
   const maskId = `id-alerts-mask-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  const prefersReducedMotion = useReducedMotion();
   const [ringCount, setRingCount] = useState(ringBell ? 1 : 0);
 
-  const shouldAnimate = !prefersReducedMotion && ringCount > 0;
+  // Always animate when explicitly requested (mount welcome or user tap),
+  // even on Android phones with Battery Saver / reduced-motion toggled on.
+  const shouldAnimate = ringCount > 0;
   const activeDelay = ringCount === 1 && ringBell ? ringDelay : 0;
 
   const triggerRing = () => {
-    if (!interactive || prefersReducedMotion) return;
+    if (!interactive) return;
+    triggerHaptic(8);
     setRingCount((c) => c + 1);
   };
 
   return (
     <div
+      role={interactive ? 'button' : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      aria-label={interactive ? 'Ring ID Alerts logo bell' : undefined}
       onMouseEnter={interactive ? triggerRing : undefined}
       onClick={interactive ? triggerRing : undefined}
+      onKeyDown={
+        interactive
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                triggerRing();
+              }
+            }
+          : undefined
+      }
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -57,6 +73,7 @@ export function AppLogo({
         gap: showLabel ? 'var(--space-16)' : 0,
         userSelect: 'none',
         cursor: interactive ? 'pointer' : 'default',
+        touchAction: 'manipulation',
       }}
     >
       <motion.div
